@@ -1,0 +1,50 @@
+{
+  "id": "m-014",
+  "name": "Hearth",
+  "inspiration": "",
+  "level": "medium",
+  "size": {
+    "rows": 8,
+    "cols": 8
+  },
+  "shafts": 3,
+  "treadles": 3,
+  "threading": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1
+  ],
+  "treadling": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1
+  ],
+  "solutionTieup": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "hiddenThreading": []
+}

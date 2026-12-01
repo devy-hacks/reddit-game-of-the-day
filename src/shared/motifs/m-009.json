@@ -1,0 +1,39 @@
+{
+  "id": "m-009",
+  "name": "Courtyard",
+  "inspiration": "",
+  "level": "easy",
+  "size": {
+    "rows": 6,
+    "cols": 6
+  },
+  "shafts": 2,
+  "treadles": 2,
+  "threading": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "treadling": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "solutionTieup": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ]
+  ],
+  "hiddenThreading": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "m-023",
+  "name": "Lightning",
+  "inspiration": "",
+  "level": "hard",
+  "size": {
+    "rows": 8,
+    "cols": 8
+  },
+  "shafts": 4,
+  "treadles": 4,
+  "threading": [
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3
+  ],
+  "treadling": [
+    0,
+    1,
+    2,
+    3,
+    2,
+    1,
+    0,
+    1
+  ],
+  "solutionTieup": [
+    [
+      1,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      1,
+      0,
+      0,
+      1
+    ]
+  ],
+  "hiddenThreading": []
+}
