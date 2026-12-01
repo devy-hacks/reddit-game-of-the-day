@@ -1,0 +1,39 @@
+{
+  "id": "m-008",
+  "name": "Furrows",
+  "inspiration": "",
+  "level": "easy",
+  "size": {
+    "rows": 6,
+    "cols": 6
+  },
+  "shafts": 2,
+  "treadles": 2,
+  "threading": [
+    0,
+    1,
+    1,
+    0,
+    1,
+    1
+  ],
+  "treadling": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+  ],
+  "solutionTieup": [
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      1
+    ]
+  ],
+  "hiddenThreading": []
+}

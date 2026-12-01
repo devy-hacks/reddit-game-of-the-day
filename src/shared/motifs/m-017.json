@@ -1,0 +1,50 @@
+{
+  "id": "m-017",
+  "name": "Granary",
+  "inspiration": "",
+  "level": "medium",
+  "size": {
+    "rows": 8,
+    "cols": 8
+  },
+  "shafts": 3,
+  "treadles": 3,
+  "threading": [
+    0,
+    0,
+    1,
+    2,
+    2,
+    1,
+    0,
+    0
+  ],
+  "treadling": [
+    0,
+    0,
+    1,
+    2,
+    2,
+    1,
+    0,
+    0
+  ],
+  "solutionTieup": [
+    [
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      0,
+      0
+    ]
+  ],
+  "hiddenThreading": []
+}

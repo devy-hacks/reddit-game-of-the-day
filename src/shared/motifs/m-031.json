@@ -1,0 +1,66 @@
+{
+  "id": "m-031",
+  "name": "Thorn hedge",
+  "inspiration": "",
+  "level": "master",
+  "size": {
+    "rows": 10,
+    "cols": 10
+  },
+  "shafts": 4,
+  "treadles": 4,
+  "threading": [
+    0,
+    1,
+    0,
+    1,
+    2,
+    3,
+    2,
+    3,
+    0,
+    1
+  ],
+  "treadling": [
+    0,
+    1,
+    2,
+    3,
+    2,
+    1,
+    0,
+    1,
+    2,
+    3
+  ],
+  "solutionTieup": [
+    [
+      1,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      1,
+      0,
+      0,
+      1
+    ]
+  ],
+  "hiddenThreading": [
+    4,
+    7
+  ]
+}

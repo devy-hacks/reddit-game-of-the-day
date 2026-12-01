@@ -1,0 +1,50 @@
+{
+  "id": "m-015",
+  "name": "Kraal",
+  "inspiration": "",
+  "level": "medium",
+  "size": {
+    "rows": 8,
+    "cols": 8
+  },
+  "shafts": 3,
+  "treadles": 3,
+  "threading": [
+    0,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    0
+  ],
+  "treadling": [
+    0,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    0
+  ],
+  "solutionTieup": [
+    [
+      1,
+      1,
+      0
+    ],
+    [
+      0,
+      1,
+      1
+    ],
+    [
+      1,
+      0,
+      1
+    ]
+  ],
+  "hiddenThreading": []
+}
