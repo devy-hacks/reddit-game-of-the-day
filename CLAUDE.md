@@ -131,25 +131,30 @@ Check each of these against the current docs:
 
 ### Redis keys (`{d}` = day number, `{m}` = month key like `2026-12`)
 ```
-day:{d}:motif               -> motif id
+day:{d}:motif               -> motif id (pinned the first time the day is read)
 post:{postId}:day           -> day number (never trust the client's day)
-day:{d}:done:{userId}       -> JSON {moves, hints, palette, ts}   // also the "already played" check
-day:{d}:band                -> list of {userId, username, palette, moves, hints} in completion order
-day:{d}:count               -> number of weavers
+post:{postId}:kind          -> "daily" | "reveal:{m}"
+day:{d}:done                -> hash userId -> JSON {username, palette, moves, hints, position, ts}  // HSETNX = "already played" check
+day:{d}:band                -> sorted set userId, score = completion position (Devvit Redis has no lists)
+day:{d}:count               -> number of weavers (INCRBY gives the position)
+day:{d}:hints               -> hash userId -> hints used
 user:{userId}:days          -> sorted set of days woven (counter + gentle streak)
-user:{userId}:inprogress:{d}-> current tie-up state (so a weaver can leave and resume)
-blanket:{m}:days            -> list of day numbers in this month's blanket
+user:{userId}:inprogress:{d}-> current tie-up state (so a weaver can leave and resume), 3-day TTL
+blanket:{m}:days            -> sorted set of day numbers in this month's blanket
+posts:daily / posts:reveal  -> hash day|month -> postId (cron never double-posts)
+flair:given                 -> hash username -> last flair text
 ```
-Submission is **idempotent** on `day:{d}:done:{userId}`. The server **re-computes the cloth from the submitted tie-up and verifies the match** before accepting. Never trust a client-sent "solved" flag.
+All keys live in `src/server/core/store.ts`. Submission is **idempotent** via `HSETNX day:{d}:done userId`. The server **re-computes the cloth from the submitted tie-up and verifies the match** before accepting. Never trust a client-sent "solved" flag.
 
 ### Endpoints
-- `GET  /api/today` → motif (without the solution), day, saved progress, whether you've already played, band size
+- `GET  /api/init` → motif (without the solution), day, saved progress, your result if you've already played, band size (or `{kind:'reveal', month}` on a monthly reveal post)
 - `POST /api/progress` `{tieup, threadingGuess?}` → saves progress (throttled on the client)
 - `POST /api/solve` `{tieup, threadingGuess?, moves, hints, palette}` → verifies, stores, returns the result card + band position
-- `GET  /api/hint` → one wrong cell (counted)
-- `GET  /api/blanket?month=` → bands for the month (paginated)
+- `POST /api/hint` `{tieup, threadingGuess?}` → one wrong cell (counted on the server; free once nothing is wrong)
+- `GET  /api/blanket?month=&offset=` → bands for the month (150 strips per band per page)
+- `GET  /api/weaver/:username` → snoovatar for the tapped strip
 - `POST /api/share` → comment
-- `/internal/scheduler/daily-post`, `/internal/scheduler/monthly-reveal`, `/internal/menu/post-now`
+- `/internal/scheduler/daily-post`, `/internal/scheduler/monthly-reveal`, `/internal/menu/post-now`, `/internal/menu/reveal-now`, `/internal/triggers/on-app-install`
 
 **Hint and solution logic live on the server**, so the solution never ships to the client.
 
@@ -200,6 +205,14 @@ Flair → monthly reveal post → sound → hidden-threading weekend mode (use 4
 **Never cut:** inline puzzle, solve moment, colourway, shared blanket band, cold-start state, daily scheduler, JUDGES.md.
 
 ---
+
+## 9b. As built (notes that differ from the plan above)
+- One post entrypoint (`index.html`, height `tall`) plays everything inline; there's no separate expanded entry.
+- Motifs carry a `level` field (`easy|medium|hard|master`). The weekday comes from the **UTC** date of the post's day; Loom #1 is 1 Dec 2026. `motifForDay` walks each level's pool in id order, so no `motif:used` key is needed.
+- The motif designer is `scripts/motif-designer.html` (open in a browser). `scripts/seed-motifs.ts` drafted the launch set.
+- `npm run preview` runs the real game logic with an in-memory Redis for local dev and the Playwright tests.
+- Par = lifted cells in the solution + 1 per hidden column. Undo doesn't add a move; it doesn't remove one either.
+- Devvit friction is logged in `FEEDBACK.md`.
 
 ## 10. Working agreements
 - Make small commits with clear messages. Don't reformat unrelated files.
