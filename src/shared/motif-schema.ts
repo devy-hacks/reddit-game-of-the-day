@@ -71,6 +71,6 @@ export function parseMotif(raw: unknown): Motif {
       hiddenThreading: [...hiddenThreading].sort((a, b) => a - b),
     };
   } catch (e) {
-    throw new Error(`${where}: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(`${where}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
   }
 }

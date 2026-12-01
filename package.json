@@ -17,7 +17,9 @@
     "type-check": "tsc --build",
     "validate:motifs": "tsx scripts/validate-motifs.ts",
     "motifs:index": "tsx scripts/index-motifs.ts",
-    "check": "npm run type-check && npm run lint && npm run test && npm run validate:motifs"
+    "check": "npm run type-check && npm run lint && npm run test && npm run validate:motifs",
+    "preview": "tsx scripts/preview-server.ts",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=22.6.0"
@@ -34,8 +36,9 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "10.0.1",
-    "@tailwindcss/vite": "4.3.5",
+    "@playwright/test": "^1.65.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "19.3.0",
@@ -48,7 +51,6 @@
     "globals": "17.14.0",
     "jsdom": "^29.1.1",
     "prettier": "3.9.10",
-    "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
