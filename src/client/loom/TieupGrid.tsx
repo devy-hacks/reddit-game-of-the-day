@@ -6,7 +6,8 @@ import type { Hint, Tieup } from '../../shared/weave';
 type Props = {
   tieup: Tieup;
   hint: Hint | null;
-  ghost: boolean;
+  /** A peg to point at with a pulsing fingertip (the first-weave tutorial). */
+  ghost?: { treadle: number; shaft: number } | null;
   disabled: boolean;
   onToggle: (treadle: number, shaft: number) => void;
   onFocusCell: (cell: { treadle: number; shaft: number } | null) => void;
@@ -15,6 +16,9 @@ type Props = {
 /**
  * The tie-up: rows are treadles, columns are shafts. Arrow keys move, Space or
  * Enter lifts. Only one cell is in the tab order (roving tabindex).
+ *
+ * Hover and focus show which cloth cells a peg controls (`onFocusCell`). Touch
+ * has no hover, so the parent also flashes that block on every tap.
  */
 export function TieupGrid({ tieup, hint, ghost, disabled, onToggle, onFocusCell }: Props) {
   const treadles = tieup.length;
@@ -56,7 +60,7 @@ export function TieupGrid({ tieup, hint, ghost, disabled, onToggle, onFocusCell 
           </span>
           {row.map((lifted, s) => {
             const hinted = hint?.kind === 'tieup' && hint.treadle === t && hint.shaft === s;
-            const isGhost = ghost && t === 0 && s === 0;
+            const isGhost = ghost?.treadle === t && ghost.shaft === s;
             return (
               <button
                 key={s}
@@ -77,6 +81,7 @@ export function TieupGrid({ tieup, hint, ghost, disabled, onToggle, onFocusCell 
                 onPointerLeave={(e) => e.pointerType === 'mouse' && onFocusCell(null)}
               >
                 <span className="peg-knob" />
+                {isGhost && <span className="ghost-finger" aria-hidden="true" />}
               </button>
             );
           })}

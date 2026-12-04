@@ -42,6 +42,17 @@ export type TodayResponse = {
   loggedIn: boolean;
 };
 
+/**
+ * An unranked warm-up for newcomers who land on a hard day. Never stored: no
+ * strip, no blanket, no streak, no hints.
+ */
+export type WarmupResponse = {
+  status: 'ok';
+  motif: PublicMotif;
+  par: number;
+  levelLabel: string;
+};
+
 export type RevealResponse = {
   status: 'ok';
   kind: 'reveal';

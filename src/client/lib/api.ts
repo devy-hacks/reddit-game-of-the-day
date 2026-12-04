@@ -8,6 +8,7 @@ import type {
   ShareResponse,
   SolveRequest,
   SolveResponse,
+  WarmupResponse,
   WeaverResponse,
 } from '../../shared/api';
 
@@ -52,6 +53,7 @@ const post = <T>(path: string, body: unknown) => call<T>(path, { method: 'POST',
 
 export const api = {
   init: () => call<InitResponse>('/api/init'),
+  warmup: () => call<WarmupResponse>('/api/warmup'),
   progress: (body: ProgressRequest) => post<{ status: 'ok' }>('/api/progress', body),
   hint: (body: HintRequest) => post<HintResponse>('/api/hint', body),
   solve: (body: SolveRequest) => post<SolveResponse>('/api/solve', body),

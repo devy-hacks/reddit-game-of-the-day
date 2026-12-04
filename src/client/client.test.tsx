@@ -8,6 +8,7 @@ import { par, toPublicMotif } from '../shared/weave';
 import { hitTest, layoutBlanket } from './blanket/layout';
 import { About } from './components/About';
 import { LoomScreen } from './loom/LoomScreen';
+import { Tutorial } from './loom/Tutorial';
 import { initLoom, loomReducer } from './loom/reducer';
 import type { Settings } from './lib/settings';
 import { Colourway } from './screens/Colourway';
@@ -254,6 +255,83 @@ describe('screens (render + axe)', () => {
     expect(screen.getByRole('button', { name: 'Log in to add your strip' })).toBeTruthy();
   });
 
+  it('loom: a tap outlines the block that peg controls, then lets it go', async () => {
+    vi.useFakeTimers();
+    const moving = { ...settings, reduceMotion: false };
+    const { container } = render(<LoomScreen today={today()} settings={moving} onSolved={vi.fn()} onToast={vi.fn()} />);
+    expect(container.querySelector('.cloth-focus')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Treadle A, shaft 1, down' }));
+    const flash = container.querySelector('.cloth-focus.flash');
+    expect(flash).not.toBeNull();
+    // Every outlined cell is one that treadle A × shaft 1 controls.
+    const pub = toPublicMotif(easy);
+    const expected = pub.treadling.filter((t) => t === 0).length * pub.threading.filter((s) => s === 0).length;
+    expect(flash!.querySelectorAll('rect')).toHaveLength(expected);
+    await act(async () => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(container.querySelector('.cloth-focus')).toBeNull();
+  });
+
+  it('loom: with motion off, the tapped block holds a steady outline', async () => {
+    vi.useFakeTimers();
+    const { container } = render(<LoomScreen today={today()} settings={settings} onSolved={vi.fn()} onToast={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadle B, shaft 2, down' }));
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(container.querySelector('.cloth-focus.still')).not.toBeNull();
+    expect(container.querySelector('.cloth-focus.flash')).toBeNull();
+  });
+
+  it('warm-up loom never calls the server and offers a way out instead of hints', async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi.fn(async () => new Response('{"status":"ok"}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const onSkip = vi.fn();
+    const onSolved = vi.fn();
+    render(<LoomScreen today={today()} settings={settings} onSolved={onSolved} onToast={vi.fn()} warmup={{ onSkip }} />);
+    expect(screen.queryByRole('button', { name: /Hint thread/ })).toBeNull();
+    easy.solutionTieup.forEach((row, t) =>
+      row.forEach((v, s) => {
+        if (v) fireEvent.click(screen.getByRole('button', { name: new RegExp(`Treadle ${'AB'[t]}, shaft ${s + 1},`) }));
+      })
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(onSolved).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('warm-up: Skip goes straight to today', () => {
+    const onSkip = vi.fn();
+    render(<LoomScreen today={today()} settings={settings} onSolved={vi.fn()} onToast={vi.fn()} warmup={{ onSkip }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onSkip).toHaveBeenCalled();
+  });
+
+  it('start card offers a warm-up only when asked to', () => {
+    const onWarmup = vi.fn();
+    const { rerender } = render(
+      <StartCard today={today(master)} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: /Warm up/ })).toBeNull();
+    rerender(
+      <StartCard today={today(master)} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} onWarmup={onWarmup} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'New here? Warm up on a gentle one first' }));
+    expect(onWarmup).toHaveBeenCalled();
+  });
+
+  it('about sheet can replay the practice loom', () => {
+    const onReplay = vi.fn();
+    render(<About onReplay={onReplay} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show me the practice loom again' }));
+    expect(onReplay).toHaveBeenCalled();
+  });
+
   it('about sheet has no serious a11y issues and keeps the cultural note honest', async () => {
     const { container } = render(<About />);
     expect(container.textContent).toContain("aren't copies of any real blanket");
@@ -261,3 +339,53 @@ describe('screens (render + axe)', () => {
   });
 });
 
+
+describe('first-weave tutorial', () => {
+  it('points at one peg, says one line, and has no serious a11y issues', async () => {
+    const { container } = render(<Tutorial settings={settings} onDone={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'A quick practice' })).toBeTruthy();
+    expect(screen.getByText('Each peg lifts a whole block of threads.')).toBeTruthy();
+    const ghost = container.querySelectorAll('.peg.ghost');
+    expect(ghost).toHaveLength(1);
+    expect(ghost[0]!.getAttribute('aria-label')).toBe('Treadle A, shaft 1, down');
+    expect(await serious(container)).toEqual([]);
+  });
+
+  it('tapping the right peg matches the cloth, then hands over to today', async () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    const { container } = render(<Tutorial settings={settings} onDone={onDone} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadle A, shaft 1, down' }));
+    expect(screen.getByText('Now match today’s pattern.')).toBeTruthy();
+    expect(container.querySelector('.peg.ghost')).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a different peg changes the cloth but never says "wrong"', () => {
+    render(<Tutorial settings={settings} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadle B, shaft 1, down' }));
+    expect(document.body.textContent).not.toMatch(/wrong/i);
+    expect(screen.getByText(/Tap it again to drop it/)).toBeTruthy();
+  });
+
+  it('Skip finishes it once', () => {
+    const onDone = vi.fn();
+    render(<Tutorial settings={settings} onDone={onDone} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes no network calls', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    render(<Tutorial settings={settings} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadle A, shaft 1, down' }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

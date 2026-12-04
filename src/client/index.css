@@ -81,12 +81,20 @@ button {
 }
 
 .app {
+  position: relative;
   height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   max-width: 560px;
   margin: 0 auto;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .screen {
@@ -287,6 +295,11 @@ button {
   flex-direction: column;
   gap: 8px;
 }
+.warmup-offer {
+  min-height: 44px;
+  font-weight: 400;
+  font-size: 0.92rem;
+}
 .start-line {
   margin: 0;
   color: var(--ink-soft);
@@ -456,6 +469,27 @@ button {
   stroke: var(--ink);
   stroke-width: 0.08;
 }
+/* A tapped peg's block: a brief outline on touch, a steady one when motion is off. */
+.cloth-focus.flash rect {
+  animation: peg-flash 600ms var(--ease) forwards;
+}
+.cloth-focus.flash rect,
+.cloth-focus.still rect {
+  stroke: var(--focus);
+  stroke-width: 0.1;
+}
+@keyframes peg-flash {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .thread-line {
   stroke: rgba(255, 255, 255, 0.16);
   stroke-width: 0.12;
@@ -555,6 +589,31 @@ button {
 .ghost {
   animation: pulse-ring 1.6s var(--ease) infinite;
 }
+/* The tutorial's fingertip, resting on the peg to tap. */
+.peg.ghost {
+  position: relative;
+}
+.ghost-finger {
+  position: absolute;
+  right: -6px;
+  bottom: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 12%;
+  background: rgba(246, 211, 138, 0.9);
+  border: 2px solid var(--bg);
+  pointer-events: none;
+  animation: finger-tap 1.6s var(--ease) infinite;
+}
+@keyframes finger-tap {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  45% {
+    transform: translate(-5px, -5px) scale(0.86);
+  }
+}
 @keyframes pulse-ring {
   0%,
   100% {
@@ -625,6 +684,47 @@ button {
   100% {
     transform: none;
   }
+}
+
+/* ---------- first-weave tutorial ---------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.tutorial-screen {
+  padding: 12px 14px 14px;
+}
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tutorial-head h1:focus {
+  outline: none;
+}
+.tutorial-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.tutorial-body .draft-wrap {
+  height: 100%;
+}
+.tutorial-line {
+  min-height: 2.6em;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.tutorial-line.done {
+  color: var(--accent);
 }
 
 /* ---------- colourway ---------- */
@@ -889,6 +989,10 @@ button {
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 1.4rem;
+}
+.about .replay {
+  width: 100%;
+  margin: 8px 0 4px;
 }
 .about h3 {
   margin: 16px 0 4px;

@@ -6,6 +6,7 @@ import type {
   Band,
   BlanketResponse,
   HintResponse,
+  WarmupResponse,
   Progress,
   SolveResult,
   Strip,
@@ -18,6 +19,7 @@ import {
   daysInMonth,
   dayNumber,
   formatDay,
+  levelForDay,
   monthKey,
   motifForDay,
 } from '../../shared/calendar';
@@ -283,6 +285,22 @@ export async function solve(req: Req, body: unknown): Promise<SolveResult> {
     req.redis.del(keys.userProgress(userId, day)),
   ]);
   return resultFor(req, day, motif, strip, userId, false);
+}
+
+/**
+ * A gentle motif to warm up on. Pure: it reads and writes nothing in Redis, so
+ * a warm-up can never leave a strip, a streak, a hint or a pinned day behind.
+ * The client checks the cloth itself (the target is public); nothing is sent back.
+ */
+export function getWarmup(req: Pick<Req, 'motifs' | 'nowMs'>): WarmupResponse {
+  const day = dayNumber(req.nowMs);
+  const todays = levelForDay(day) === 'easy' ? motifForDay(day, req.motifs).id : null;
+  const pool = req.motifs
+    .filter((m) => m.level === 'easy' && m.id !== todays)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const motif = pool[Math.abs(day) % pool.length];
+  if (!motif) throw new GameError('No warm-up today.', 404);
+  return { status: 'ok', motif: toPublicMotif(motif), par: par(motif), levelLabel: LEVEL_LABEL.easy };
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;

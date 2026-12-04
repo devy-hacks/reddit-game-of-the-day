@@ -18,6 +18,7 @@ import {
   getHint,
   getStrip,
   getToday,
+  getWarmup,
   saveProgress,
   solve,
 } from '../core/game';
@@ -64,6 +65,14 @@ api.get('/init', async (c) => {
       }
     }
     return c.json<InitResponse>(await getToday(req));
+  } catch (e) {
+    return fail(c, e);
+  }
+});
+
+api.get('/warmup', (c) => {
+  try {
+    return c.json(getWarmup({ motifs: MOTIFS, nowMs: Date.now() }));
   } catch (e) {
     return fail(c, e);
   }

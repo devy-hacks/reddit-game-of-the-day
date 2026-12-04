@@ -1,8 +1,13 @@
 /** The About sheet: how to play, the story, and credits. */
-export function About() {
+export function About({ onReplay }: { onReplay?: (() => void) | undefined }) {
   return (
     <div className="about">
       <h3>How it works</h3>
+      {onReplay && (
+        <button type="button" className="btn quiet replay" onClick={onReplay}>
+          Show me the practice loom again
+        </button>
+      )}
       <p>
         A real loom makes patterns from three things. Each warp column is threaded through a shaft (the numbers on
         top). Each row uses a treadle (the letters on the side). The tie-up decides which shafts each treadle lifts.

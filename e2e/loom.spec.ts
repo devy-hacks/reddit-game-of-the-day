@@ -11,6 +11,13 @@ const motif = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'src/share
   solutionTieup: number[][];
 };
 
+// Most tests play as a returning weaver. Tests named "fresh profile" start clean
+// and get the first-weave tutorial.
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith('fresh profile')) return;
+  await page.addInitScript(() => localStorage.setItem('loom:flag:onboarded', '1'));
+});
+
 async function seriousViolations(page: Page) {
   const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   return res.violations
@@ -103,4 +110,84 @@ test('high-contrast mode still passes axe', async ({ page }) => {
   await page.getByRole('button', { name: 'Contrast' }).click();
   await page.getByRole('button', { name: 'Weave' }).click();
   expect(await seriousViolations(page)).toEqual([]);
+});
+
+test('fresh profile: the practice loom comes first, then today’s loom', async ({ page }) => {
+  await page.goto('/?user=hana');
+  await page.getByRole('button', { name: 'Weave' }).click();
+  const practice = page.getByRole('dialog', { name: 'A quick practice' });
+  await expect(practice).toBeVisible();
+  await expect(practice.getByText('Each peg lifts a whole block of threads.')).toBeVisible();
+  await noPageScroll(page);
+  expect(await seriousViolations(page)).toEqual([]);
+
+  await practice.getByRole('button', { name: 'Treadle A, shaft 1, down' }).click();
+  await expect(practice.getByText('Now match today’s pattern.')).toBeVisible();
+  await expect(practice).toBeHidden();
+  // Today is a 4×4 master weave, so treadle D only exists on the real loom.
+  await expect(page.getByRole('button', { name: 'Treadle D, shaft 4, down' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /Weave|Keep weaving/ }).click();
+  await expect(page.getByRole('button', { name: 'Treadle D, shaft 4, down' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'A quick practice' })).toHaveCount(0);
+});
+
+test('fresh profile: the practice loom fits a short inline post and can be skipped', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 520 });
+  await page.goto('/?user=ines');
+  await page.getByRole('button', { name: 'Weave' }).click();
+  const practice = page.getByRole('dialog', { name: 'A quick practice' });
+  await expect(practice.getByRole('button', { name: 'Treadle B, shaft 2, lifted' })).toBeInViewport();
+  await noPageScroll(page);
+  await practice.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('button', { name: 'Treadle D, shaft 4, down' })).toBeInViewport();
+});
+
+test('fresh profile: a hard day offers an unranked warm-up first', async ({ page }) => {
+  await page.goto('/?user=jo');
+  await page.getByRole('button', { name: 'New here? Warm up on a gentle one first' }).click();
+  await page.getByRole('dialog', { name: 'A quick practice' }).getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByText('Warm-up · Gentle')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hint thread/ })).toHaveCount(0);
+  await noPageScroll(page);
+  expect(await seriousViolations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('button', { name: 'Treadle D, shaft 4, down' })).toBeVisible();
+  await expect(page.getByText('#5 · Master weave')).toBeVisible();
+});
+
+test('the ? help replays the practice loom without losing your place', async ({ page }) => {
+  await page.goto('/?user=kai');
+  await page.getByRole('button', { name: 'Weave' }).click();
+  await page.getByRole('button', { name: 'Treadle A, shaft 1, down' }).click();
+  await page.getByRole('button', { name: 'How Loom works' }).click();
+  await page.getByRole('button', { name: 'Show me the practice loom again' }).click();
+  const practice = page.getByRole('dialog', { name: 'A quick practice' });
+  await expect(practice).toBeVisible();
+  await practice.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('button', { name: 'Treadle A, shaft 1, lifted' })).toBeVisible();
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('tapping a peg outlines the block of cloth it controls', async ({ page }) => {
+    await page.goto('/?user=lia');
+    await page.getByRole('button', { name: 'Weave' }).click();
+    await page.getByRole('button', { name: 'Treadle A, shaft 1, down' }).tap();
+    await expect(page.locator('.cloth-focus.flash rect').first()).toBeAttached();
+    // The flash fades on its own (focus may still show its usual outline).
+    await expect(page.locator('.cloth-focus.flash')).toHaveCount(0, { timeout: 3000 });
+  });
+
+  test('with reduced motion the outline holds still instead of flashing', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/?user=max');
+    await page.getByRole('button', { name: 'Weave' }).click();
+    await page.getByRole('button', { name: 'Treadle B, shaft 2, down' }).tap();
+    await page.waitForTimeout(1000);
+    await expect(page.locator('.cloth-focus.still rect').first()).toBeVisible();
+    await expect(page.locator('.cloth-focus.flash')).toHaveCount(0);
+  });
 });

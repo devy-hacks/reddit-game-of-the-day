@@ -11,7 +11,7 @@ You are the lead engineer. Read this whole file before coding. When unsure about
 ## 1. Why Loom (competitor context)
 
 Our scan of ~156 public competitor repos (`jl-wearing.github.io/recon-remote`):
-- **Crowded:** mysteries (20), skill/physics (20), packing (19), light/laser (17), word/logic (17), route drawing (16), crowd polls (13), "guess the thing" (11). Nobody is doing weaving or textiles.
+- **Crowded:** mysteries (20), skill/physics (20), packing (19), light/laser (17), word/logic (17), route drawing (16), crowd polls (13), "guess the thing" (11). One other textile entry: **Patchwork**, a timed Set-style quilt-patch matching game with a leaderboard. Loom's difference: real loom logic, no timer, and one blanket the whole subreddit weaves together.
 - **The top-ranked entries share 3 traits:** (1) a one-sentence idea, (2) the community is part of the game, not a leaderboard beside it, (3) proof of polish up front (demo video, live subreddit, judges' guide, tests).
 - *Paanai* (real historical pots, shared kiln) ranked 5th on cultural identity and craft. Loom goes after the same strengths with a fresher mechanic and a phone-friendly puzzle (tapping, no finger-sculpting).
 
@@ -213,6 +213,9 @@ Flair → monthly reveal post → sound → hidden-threading weekend mode (use 4
 - `npm run preview` runs the real game logic with an in-memory Redis for local dev and the Playwright tests.
 - Par = lifted cells in the solution + 1 per hidden column. Undo doesn't add a move; it doesn't remove one either.
 - Devvit friction is logged in `FEEDBACK.md`.
+- Onboarding (replaces the ghost-hint plan in §6): the first tap on **Weave** opens a practice loom over the screen (`src/client/loom/Tutorial.tsx`, 2×2 tie-up, 4×4 cloth, one peg to find, hard-coded, never sent to the server). It sets the `onboarded` flag on finish or Skip. The **?** sheet replays it.
+- Tapping a peg flashes the block of cloth it controls for 600 ms (a steady outline when Still or reduced motion is on), so touch players see what hover shows on desktop.
+- A newcomer whose first visit lands on a hard or master day is offered an unranked warm-up (`GET /api/warmup`, an easy motif). It never touches Redis: no strip, no streak, no hints, no progress.
 
 ## 10. Working agreements
 - Make small commits with clear messages. Don't reformat unrelated files.

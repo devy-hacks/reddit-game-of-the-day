@@ -5,31 +5,35 @@ import { clothEquals, matchCount, matchMask, mergeThreading, weave } from '../..
 import type { ThreadingGuess, Tieup } from '../../shared/weave';
 import { ClothSvg } from '../components/ClothSvg';
 import { api, ApiError } from '../lib/api';
-import { getFlag, setFlag } from '../lib/settings';
 import type { Settings } from '../lib/settings';
 import { clack } from '../lib/sound';
 import { Draft } from './Draft';
 import { TieupGrid } from './TieupGrid';
 import { initLoom, loomReducer } from './reducer';
+import { usePegFlash } from './usePegFlash';
 
 type Props = {
   today: TodayResponse;
   settings: Settings;
   onSolved: (attempt: { tieup: Tieup; threadingGuess: ThreadingGuess; moves: number; hints: number }) => void;
   onToast: (msg: string) => void;
+  /**
+   * The unranked warm-up: nothing is saved or sent to the server (no progress,
+   * no hints, no strip). The hint slot becomes a way out to today's pattern.
+   */
+  warmup?: { onSkip: () => void };
 };
 
 const SAVE_DELAY_MS = 1500;
 
-export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
+export function LoomScreen({ today, settings, onSolved, onToast, warmup }: Props) {
   const motif = today.motif;
   const [state, dispatch] = useReducer(loomReducer, undefined, () =>
     initLoom(motif, today.progress, today.hints)
   );
   const [focus, setFocus] = useState<{ treadle: number; shaft: number } | null>(null);
   const [hintBusy, setHintBusy] = useState(false);
-  const [seenOnboarding] = useState(() => getFlag('onboarded'));
-  const [captionDone, setCaptionDone] = useState(false);
+  const { flash, trigger: flashPeg } = usePegFlash(settings.reduceMotion);
 
   const threading = useMemo(
     () => mergeThreading(motif.threading, motif.hiddenThreading, state.guess),
@@ -41,28 +45,17 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
   const count = matchCount(cloth, motif.target);
   const solved = threading.every((s) => s !== null) && clothEquals(cloth, motif.target);
 
-  // Onboarding: one pulse on a peg, then one caption after the first move. That's all.
-  const onboarding: 0 | 1 | 2 = seenOnboarding || solved || captionDone ? 0 : state.moves === 0 ? 1 : 2;
-  useEffect(() => {
-    if (onboarding !== 2) return;
-    const id = window.setTimeout(() => {
-      setCaptionDone(true);
-      setFlag('onboarded');
-    }, 4500);
-    return () => window.clearTimeout(id);
-  }, [onboarding]);
-
   // Save progress a moment after the weaver pauses, so they can leave and come back.
   const { tieup, guess, moves } = state;
   useEffect(() => {
-    if (moves === 0 || !today.loggedIn || solved) return;
+    if (moves === 0 || !today.loggedIn || solved || warmup) return;
     const id = window.setTimeout(() => {
       api.progress({ tieup, threadingGuess: guess, moves }).catch(() => {
         // Progress is a nicety; a failed save never interrupts weaving.
       });
     }, SAVE_DELAY_MS);
     return () => window.clearTimeout(id);
-  }, [tieup, guess, moves, today.loggedIn, solved]);
+  }, [tieup, guess, moves, today.loggedIn, solved, warmup]);
 
   // The solve moment: the shuttle sweeps, then hand over to the colourway picker.
   // Once solved the tie-up locks, so `solved` can't flip back. Latest values sit
@@ -74,7 +67,6 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
   });
   useEffect(() => {
     if (!solved) return;
-    setFlag('onboarded');
     const { state: s, reduceMotion } = latest.current;
     const attempt = { tieup: s.tieup, threadingGuess: s.guess, moves: s.moves, hints: s.hints };
     const id = window.setTimeout(() => latest.current.onSolved(attempt), reduceMotion ? 0 : 1100);
@@ -84,6 +76,7 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
   const toggle = (t: number, s: number) => {
     if (settings.sound) clack(!state.tieup[t]?.[s]);
     dispatch({ type: 'toggle', treadle: t, shaft: s });
+    flashPeg(t, s);
   };
 
   const askHint = async () => {
@@ -105,7 +98,10 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
   const announce = solved ? 'Woven! The cloth matches.' : `${count} of ${total} matched`;
 
   return (
-    <main className="screen loom-screen" aria-label={`Loom number ${today.day}, ${motif.name}`}>
+    <main
+      className="screen loom-screen"
+      aria-label={warmup ? `Warm-up, ${motif.name}` : `Loom number ${today.day}, ${motif.name}`}
+    >
       <div className="loom-top">
         <figure className="target">
           <ClothSvg
@@ -150,6 +146,8 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
         weft={palette.weft}
         pattern={settings.patternOverlay}
         focus={focus}
+        flash={flash}
+        flashStill={settings.reduceMotion}
         hint={state.hint}
         sweeping={sweeping}
         onCycleThread={(col) => {
@@ -160,9 +158,8 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
       />
 
       <p className="caption" aria-live="polite">
-        {onboarding === 1 && 'Tap to lift a thread'}
-        {onboarding === 2 && 'Match the pattern in the corner'}
-        {onboarding === 0 && hasHidden && !solved && threading.some((s) => s === null) && (
+        {warmup && state.moves === 0 && 'A gentle one to warm up. It isn’t counted.'}
+        {hasHidden && !solved && threading.some((s) => s === null) && (
           <>Two columns lost their thread. Tap a ? to try each shaft.</>
         )}
       </p>
@@ -171,7 +168,6 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
         <TieupGrid
           tieup={state.tieup}
           hint={state.hint}
-          ghost={onboarding === 1}
           disabled={solved}
           onToggle={toggle}
           onFocusCell={setFocus}
@@ -190,15 +186,21 @@ export function LoomScreen({ today, settings, onSolved, onToast }: Props) {
           >
             Undo
           </button>
-          <button
-            type="button"
-            className="btn quiet"
-            onClick={() => void askHint()}
-            disabled={hintBusy || solved || !today.loggedIn}
-            title={today.loggedIn ? undefined : 'Log in to use hints'}
-          >
-            Hint thread{state.hints > 0 ? ` (${state.hints})` : ''}
-          </button>
+          {warmup ? (
+            <button type="button" className="btn quiet" onClick={warmup.onSkip} disabled={solved}>
+              Skip
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn quiet"
+              onClick={() => void askHint()}
+              disabled={hintBusy || solved || !today.loggedIn}
+              title={today.loggedIn ? undefined : 'Log in to use hints'}
+            >
+              Hint thread{state.hints > 0 ? ` (${state.hints})` : ''}
+            </button>
+          )}
         </div>
       </div>
     </main>

@@ -1,6 +1,7 @@
 import { ClothSvg } from '../components/ClothSvg';
 import { SHAFT_COLOURS, TREADLE_COLOURS, shaftLabel, treadleLabel, useElementSize } from '../lib/ui';
 import type { Cloth, Hint, ThreadingGuess } from '../../shared/weave';
+import type { Flash } from './usePegFlash';
 
 type Props = {
   cloth: Cloth;
@@ -14,6 +15,9 @@ type Props = {
   pattern: boolean;
   /** Tie-up cell being pointed at: its cloth cells get outlined. */
   focus: { treadle: number; shaft: number } | null;
+  /** Peg just tapped: its block flashes (or holds still when motion is off). */
+  flash?: Flash | null;
+  flashStill?: boolean;
   hint: Hint | null;
   onCycleThread: (col: number) => void;
   sweeping: boolean;
@@ -29,6 +33,7 @@ export function Draft(p: Props) {
   const cols = p.threading.length;
   const unit = Math.floor(Math.min(size.width / (cols + 1), size.height / (rows + 1)));
   const unknownCols = p.threading.flatMap((s, c) => (s === null ? [c] : []));
+  const hot = p.focus ?? p.flash ?? null;
 
   return (
     <div ref={ref} className="draft-wrap">
@@ -58,7 +63,7 @@ export function Draft(p: Props) {
                 </button>
               );
             }
-            const lit = p.focus !== null && s === p.focus.shaft;
+            const lit = hot !== null && s === hot.shaft;
             return (
               <span
                 key={c}
@@ -73,7 +78,7 @@ export function Draft(p: Props) {
           {p.treadling.map((t, r) => (
             <span
               key={r}
-              className={`marker treadle-marker ${p.focus?.treadle === t ? 'lit' : ''}`}
+              className={`marker treadle-marker ${hot?.treadle === t ? 'lit' : ''}`}
               style={{ left: 0, top: unit * (r + 1), width: unit, height: unit, background: TREADLE_COLOURS[t] }}
               aria-hidden="true"
             >
@@ -93,21 +98,45 @@ export function Draft(p: Props) {
               unknownCols={unknownCols}
               className="cloth-svg"
             />
-            {p.focus && (
-              <svg viewBox={`0 0 ${cols} ${rows}`} className="cloth-focus" aria-hidden="true">
-                {p.treadling.flatMap((t, r) =>
-                  p.threading.map((s, c) =>
-                    t === p.focus!.treadle && s === p.focus!.shaft ? (
-                      <rect key={`${r}-${c}`} x={c + 0.06} y={r + 0.06} width={0.88} height={0.88} rx={0.12} />
-                    ) : null
-                  )
-                )}
-              </svg>
+            {p.focus && <Outline cell={p.focus} treadling={p.treadling} threading={p.threading} />}
+            {p.flash && (
+              <Outline
+                key={p.flash.n}
+                cell={p.flash}
+                treadling={p.treadling}
+                threading={p.threading}
+                className={p.flashStill ? 'still' : 'flash'}
+              />
             )}
             {p.sweeping && <div className="shuttle" aria-hidden="true" />}
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Outlines every cloth cell a tie-up peg controls (its treadle's rows × its shaft's columns). */
+function Outline({
+  cell,
+  treadling,
+  threading,
+  className = '',
+}: {
+  cell: { treadle: number; shaft: number };
+  treadling: number[];
+  threading: ThreadingGuess;
+  className?: string;
+}) {
+  return (
+    <svg viewBox={`0 0 ${threading.length} ${treadling.length}`} className={`cloth-focus ${className}`} aria-hidden="true">
+      {treadling.flatMap((t, r) =>
+        threading.map((s, c) =>
+          t === cell.treadle && s === cell.shaft ? (
+            <rect key={`${r}-${c}`} x={c + 0.06} y={r + 0.06} width={0.88} height={0.88} rx={0.12} />
+          ) : null
+        )
+      )}
+    </svg>
   );
 }

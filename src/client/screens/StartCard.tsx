@@ -12,10 +12,13 @@ type Props = {
   onStart: () => void;
   onBlanket: () => void;
   onAbout: () => void;
+  /** Offered to newcomers whose first visit lands on a hard or master day. */
+  onWarmup?: (() => void) | undefined;
+  warmBusy?: boolean;
 };
 
 /** Inline in the feed: today's pattern and one button. */
-export function StartCard({ today, settings, onToggle, onStart, onBlanket, onAbout }: Props) {
+export function StartCard({ today, settings, onToggle, onStart, onBlanket, onAbout, onWarmup, warmBusy }: Props) {
   const resumed = (today.progress?.moves ?? 0) > 0;
   return (
     <main className="screen start-screen" aria-labelledby="start-title">
@@ -45,6 +48,11 @@ export function StartCard({ today, settings, onToggle, onStart, onBlanket, onAbo
         <button type="button" className="btn primary wide" onClick={onStart}>
           {resumed ? 'Keep weaving' : 'Weave'}
         </button>
+        {onWarmup && (
+          <button type="button" className="btn quiet warmup-offer" onClick={onWarmup} disabled={warmBusy}>
+            New here? Warm up on a gentle one first
+          </button>
+        )}
         <p className="start-line">
           No timer. Undo is free.{' '}
           {today.bandSize > 0 ? `${plural(today.bandSize, 'weaver')} so far today.` : 'Be the first weaver today.'}

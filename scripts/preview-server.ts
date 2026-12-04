@@ -17,7 +17,16 @@ import { MOTIFS } from '../src/shared/motifs';
 import { PALETTES } from '../src/shared/palettes';
 import { shareText } from '../src/shared/share';
 import { par, targetCloth, tieupFromNumbers } from '../src/shared/weave';
-import { GameError, getBlanket, getHint, getStrip, getToday, saveProgress, solve } from '../src/server/core/game';
+import {
+  GameError,
+  getBlanket,
+  getHint,
+  getStrip,
+  getToday,
+  getWarmup,
+  saveProgress,
+  solve,
+} from '../src/server/core/game';
 import type { Req } from '../src/server/core/game';
 import { keys } from '../src/server/core/store';
 import { memoryRedis } from '../src/server/test/memory-redis';
@@ -84,6 +93,7 @@ app.get('/api/init', async (c) => {
   const r = await wrap(() => getToday(req(user(c))));
   return r.ok ? c.json(r.v) : fail(c, r.e);
 });
+app.get('/api/warmup', (c) => c.json(getWarmup(req(user(c)))));
 app.post('/api/progress', async (c) => {
   const body = await c.req.json();
   const r = await wrap(() => saveProgress(req(user(c)), body));

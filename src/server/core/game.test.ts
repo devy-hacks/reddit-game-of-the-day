@@ -12,6 +12,7 @@ import {
   getHint,
   getStrip,
   getToday,
+  getWarmup,
   motifFor,
   saveProgress,
   solve,
@@ -360,5 +361,36 @@ describe('scheduled posts', () => {
     expect(r.month).toBe('2026-12');
     expect(calls).toEqual(['The December blanket is finished']);
     expect(await redis.get(keys.postKind(r.postId))).toBe('reveal:2026-12');
+  });
+});
+
+describe('warm-up (unranked)', () => {
+  it('serves a gentle motif without its solution', () => {
+    const w = getWarmup(req({ nowMs: DAY5 }));
+    expect(w.motif.level).toBe('easy');
+    expect(w.motif).not.toHaveProperty('solutionTieup');
+    expect(w.par).toBeGreaterThanOrEqual(2);
+  });
+
+  it('never reads or writes Redis', async () => {
+    const mem = memoryRedis();
+    const before = JSON.stringify([...mem.dump()]);
+    getWarmup({ motifs: MOTIFS, nowMs: DAY5 });
+    expect(JSON.stringify([...mem.dump()])).toBe(before);
+    // And it doesn't pin a motif for the day as a side effect.
+    expect(await redis.get(keys.dayMotif(5))).toBeUndefined();
+  });
+
+  it('is never today’s motif on a gentle day', () => {
+    const w = getWarmup(req({ nowMs: DAY1 }));
+    expect(w.motif.id).not.toBe(today.id);
+  });
+
+  it('a warm-up answer can’t be stitched as today’s strip', async () => {
+    await redis.set(keys.postDay('t3_sat'), '5');
+    const w = MOTIFS.find((m) => m.id === getWarmup(req({ nowMs: DAY5 })).motif.id)!;
+    await expectGameError(solve(req({ postId: 't3_sat', nowMs: DAY5 }), { ...answer(w), palette: 'red-cream' }), 400);
+    expect(await redis.zCard(keys.dayBand(5))).toBe(0);
+    expect(await redis.zCard(keys.userDays('t2_ann'))).toBe(0);
   });
 });
