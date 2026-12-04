@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Band, TodayResponse } from '../shared/api';
+import type { Band, TodayResponse, VoteResponse } from '../shared/api';
 import { MOTIFS } from '../shared/motifs';
 import { par, toPublicMotif } from '../shared/weave';
 import { hitTest, layoutBlanket } from './blanket/layout';
@@ -13,6 +13,7 @@ import { initLoom, loomReducer } from './loom/reducer';
 import type { Settings } from './lib/settings';
 import { Colourway } from './screens/Colourway';
 import { StartCard } from './screens/StartCard';
+import { VotePanel } from './screens/VotePanel';
 
 vi.mock('@devvit/web/client', () => ({ showLoginPrompt: vi.fn() }));
 
@@ -34,6 +35,7 @@ function today(m = easy): TodayResponse {
     bandSize: 0,
     hints: 0,
     loggedIn: true,
+    chosenByVote: false,
   };
 }
 
@@ -387,5 +389,61 @@ describe('first-weave tutorial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Treadle A, shaft 1, down' }));
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('pick tomorrow’s pattern', () => {
+  const pool = MOTIFS.filter((m) => m.level === 'medium').slice(0, 3);
+  const ballot = (over: Partial<VoteResponse> = {}): VoteResponse => ({
+    status: 'ok',
+    day: 1,
+    open: true,
+    candidates: pool.map((m) => ({ id: m.id, name: m.name, target: toPublicMotif(m).target })),
+    counts: Object.fromEntries(pool.map((m) => [m.id, 0])),
+    total: 0,
+    myVote: null,
+    ...over,
+  });
+
+  it('shows three choices, votes with one tap, then shows the share', async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : null });
+        if (init?.method === 'POST') {
+          return new Response(
+            JSON.stringify(ballot({ myVote: pool[1]!.id, total: 4, counts: { [pool[0]!.id]: 1, [pool[1]!.id]: 3, [pool[2]!.id]: 0 } }))
+          );
+        }
+        return new Response(JSON.stringify(ballot()));
+      })
+    );
+    const { container } = render(<VotePanel pattern={false} onToast={vi.fn()} />);
+    const buttons = await screen.findAllByRole('button', { name: /^Vote for / });
+    expect(buttons).toHaveLength(3);
+    expect(await serious(container)).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: `Vote for ${pool[1]!.name}` }));
+    });
+    expect(calls.at(-1)).toEqual({ url: '/api/vote', body: { motifId: pool[1]!.id } });
+    expect(screen.getByText('Tomorrow’s pattern, so far')).toBeTruthy();
+    expect(screen.getByText('75%')).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it('stays out of the way when voting closed and you didn’t vote', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(ballot({ open: false })))));
+    const { container } = render(<VotePanel pattern={false} onToast={vi.fn()} />);
+    await act(async () => {});
+    expect(container.textContent).toBe('');
+    vi.unstubAllGlobals();
+  });
+
+  it('the start card credits the subreddit when today’s pattern won the vote', () => {
+    const t = { ...today(), chosenByVote: true };
+    render(<StartCard today={t} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} />);
+    expect(screen.getByText('Chosen by this subreddit')).toBeTruthy();
   });
 });

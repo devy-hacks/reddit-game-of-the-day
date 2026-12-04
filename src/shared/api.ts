@@ -40,6 +40,8 @@ export type TodayResponse = {
   bandSize: number;
   hints: number;
   loggedIn: boolean;
+  /** Today's motif won yesterday's "pick tomorrow's pattern" vote. */
+  chosenByVote: boolean;
 };
 
 /**
@@ -113,6 +115,27 @@ export type WeaverResponse = {
   username: string;
   snoovatar: string | null;
 };
+
+/** One of tomorrow's candidates. Only the target cloth: never a tie-up. */
+export type VoteCandidate = {
+  id: string;
+  name: string;
+  target: Cloth;
+};
+
+export type VoteResponse = {
+  status: 'ok';
+  /** The day being voted from; the winner becomes day + 1. */
+  day: number;
+  open: boolean;
+  candidates: VoteCandidate[];
+  /** motifId -> votes so far. */
+  counts: Record<string, number>;
+  total: number;
+  myVote: string | null;
+};
+
+export type VoteRequest = { motifId: string };
 
 export type ShareResponse = { status: 'ok'; asUser: boolean; commentUrl: string | null };
 

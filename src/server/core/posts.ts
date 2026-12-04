@@ -4,6 +4,7 @@ import { par } from '../../shared/weave';
 import { monthLabel, motifFor } from './game';
 import type { Req } from './game';
 import { keys } from './store';
+import { pinVotedMotif } from './vote';
 
 type Submit = (opts: {
   title: string;
@@ -26,9 +27,12 @@ export async function createDailyPost(
   const existing = await req.redis.hGet(keys.dailyPosts, String(day));
   if (existing && !force) return { postId: existing, created: false, day };
 
+  // Settle yesterday's vote before anything reads today's motif.
+  await pinVotedMotif(req, day);
   const motif = await motifFor(req, day);
+  const picked = Boolean(await req.redis.get(keys.dayPicked(day)));
   const post = await submit({
-    title: `Loom #${day} — ${motif.name}`,
+    title: `Loom #${day} — ${motif.name}${picked ? ` (picked by r/${subredditName})` : ''}`,
     subredditName,
     entry: 'default',
     textFallback: {

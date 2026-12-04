@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MOTIFS } from '../../shared/motifs';
-import { EPOCH_MS, motifForDay } from '../../shared/calendar';
+import { EPOCH_MS, levelForDay, motifForDay } from '../../shared/calendar';
 import { emptyTieup, par, tieupFromNumbers } from '../../shared/weave';
 import type { Motif } from '../../shared/weave';
 import { memoryRedis } from '../test/memory-redis';
@@ -13,6 +13,8 @@ import {
   getStrip,
   getToday,
   getWarmup,
+  getVote,
+  castVote,
   motifFor,
   saveProgress,
   solve,
@@ -21,6 +23,7 @@ import type { Req } from './game';
 import { createDailyPost, createRevealPost } from './posts';
 import { keys } from './store';
 import type { RedisLike } from './store';
+import { RECENT_DAYS, pickCandidates, pinVotedMotif } from './vote';
 
 const DAY1 = EPOCH_MS + 12 * 3_600_000; // midday, Tue 1 Dec 2026 (easy)
 const DAY5 = EPOCH_MS + 4 * 86_400_000 + 3_600_000; // Sat 5 Dec (master)
@@ -392,5 +395,183 @@ describe('warm-up (unranked)', () => {
     await expectGameError(solve(req({ postId: 't3_sat', nowMs: DAY5 }), { ...answer(w), palette: 'red-cream' }), 400);
     expect(await redis.zCard(keys.dayBand(5))).toBe(0);
     expect(await redis.zCard(keys.userDays('t2_ann'))).toBe(0);
+  });
+});
+
+describe('pick tomorrow’s pattern (vote)', () => {
+  const DAY2 = EPOCH_MS + 86_400_000 + 3_600_000; // Wed 2 Dec, 01:00 UTC
+  const rotation2 = motifForDay(2, MOTIFS);
+  const fakeSubmit = () => {
+    const titles: string[] = [];
+    const submit = async (o: { title: string }) => {
+      titles.push(o.title);
+      return { id: `t3_post${titles.length}` } as unknown as import('@devvit/web/server').Post;
+    };
+    return { submit, titles };
+  };
+
+  async function weave(userId: string, username: string) {
+    await solve(req({ userId, username }), { ...answer(today), palette: 'red-cream' });
+  }
+  async function vote(userId: string, motifId: string) {
+    return castVote(req({ userId, username: userId.slice(3) }), { motifId });
+  }
+  async function ballot() {
+    return (await getVote(req())).candidates.map((c) => c.id);
+  }
+
+  it('offers three of tomorrow’s level, always including the rotation’s pick', async () => {
+    const ids = await ballot();
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toContain(rotation2.id);
+    for (const id of ids) expect(MOTIFS.find((m) => m.id === id)!.level).toBe(levelForDay(2));
+  });
+
+  it('the ballot is deterministic and stored, so it never shifts', async () => {
+    const first = await ballot();
+    expect(await redis.get(keys.dayCandidates(1))).toBe(JSON.stringify(first));
+    const fresh = memoryRedis();
+    await fresh.set(keys.postDay('t3_abc'), '1');
+    expect((await getVote(req({ redis: fresh }))).candidates.map((c) => c.id)).toEqual(first);
+  });
+
+  it('skips anything shown in the last 7 days (except the rotation’s own pick)', () => {
+    const pool = MOTIFS.filter((m) => m.level === levelForDay(9));
+    const recent = new Set(pool.slice(0, 5).map((m) => m.id));
+    const ids = pickCandidates(9, MOTIFS, recent);
+    const rotation = motifForDay(9, MOTIFS).id;
+    expect(ids[0]).toBe(rotation);
+    for (const id of ids.slice(1)) expect(recent.has(id)).toBe(false);
+    expect(RECENT_DAYS).toBe(7);
+  });
+
+  it('a motif pinned in the last week stays off the ballot', async () => {
+    const level = levelForDay(9);
+    const other = MOTIFS.find((m) => m.level === level && m.id !== motifForDay(9, MOTIFS).id)!;
+    // Day 3 (within 7 days of day 9) was pinned to `other` by an earlier vote.
+    await redis.set(keys.dayMotif(3), other.id);
+    await redis.set(keys.postDay('t3_d8'), '8');
+    const res = await getVote(req({ postId: 't3_d8', nowMs: EPOCH_MS + 7 * 86_400_000 }));
+    expect(res.candidates.map((c) => c.id)).not.toContain(other.id);
+  });
+
+  it('sends target cloths only, never a tie-up or threading', async () => {
+    const res = await getVote(req());
+    for (const c of res.candidates) expect(Object.keys(c).sort()).toEqual(['id', 'name', 'target']);
+    expect(JSON.stringify(res)).not.toMatch(/solutionTieup|threading|tieup/i);
+  });
+
+  it('voting before weaving today is rejected', async () => {
+    const [id] = await ballot();
+    await expectGameError(vote('t2_ann', id!), 409, /Weave today/);
+    expect(await redis.hGet(keys.dayVotes(1), id!)).toBeUndefined();
+  });
+
+  it('logged-out players can’t vote', async () => {
+    const [id] = await ballot();
+    await expectGameError(castVote(req({ userId: undefined, username: undefined }), { motifId: id }), 401);
+  });
+
+  it('an unknown or malformed id is rejected', async () => {
+    await weave('t2_ann', 'ann');
+    const offBallot = MOTIFS.find((m) => m.level !== levelForDay(2))!;
+    await expectGameError(vote('t2_ann', offBallot.id), 400, /ballot/);
+    await expectGameError(vote('t2_ann', 'm-999'), 400);
+    await expectGameError(castVote(req(), { motifId: 42 }), 400);
+    await expectGameError(castVote(req(), null), 400);
+  });
+
+  it('one vote per weaver: a second vote changes nothing', async () => {
+    await weave('t2_ann', 'ann');
+    const [a, b] = await ballot();
+    const first = await vote('t2_ann', a!);
+    const second = await vote('t2_ann', b!);
+    expect(first.myVote).toBe(a);
+    expect(second.myVote).toBe(a);
+    expect(second.total).toBe(1);
+    expect(second.counts[b!]).toBe(0);
+  });
+
+  it('counts are shared live between weavers', async () => {
+    await weave('t2_ann', 'ann');
+    await weave('t2_bo', 'bo');
+    const [a] = await ballot();
+    await vote('t2_ann', a!);
+    const res = await vote('t2_bo', a!);
+    expect(res.counts[a!]).toBe(2);
+    expect(res.total).toBe(2);
+  });
+
+  it('voting closes once tomorrow’s pattern is set, and on old posts', async () => {
+    await weave('t2_ann', 'ann');
+    const [a] = await ballot();
+    await redis.set(keys.dayMotif(2), rotation2.id);
+    expect((await getVote(req())).open).toBe(false);
+    await expectGameError(vote('t2_ann', a!), 409, /closed/);
+    await redis.del(keys.dayMotif(2));
+    await expectGameError(castVote(req({ nowMs: DAY2 }), { motifId: a }), 409, /closed/);
+  });
+
+  it('no votes means no pin: the rotation decides', async () => {
+    await ballot();
+    expect(await pinVotedMotif(req({ nowMs: DAY2 }), 2)).toBeNull();
+    expect(await redis.get(keys.dayMotif(2))).toBeUndefined();
+    const { submit, titles } = fakeSubmit();
+    await createDailyPost(req({ nowMs: DAY2 }), submit, 'LoomDaily', false);
+    expect(titles[0]).toBe(`Loom #2 — ${rotation2.name}`);
+  });
+
+  it('a tie falls back to the rotation, with no credit', async () => {
+    await weave('t2_ann', 'ann');
+    await weave('t2_bo', 'bo');
+    const others = (await ballot()).filter((id) => id !== rotation2.id);
+    await vote('t2_ann', others[0]!);
+    await vote('t2_bo', others[1]!);
+    expect(await pinVotedMotif(req({ nowMs: DAY2 }), 2)).toBeNull();
+    expect((await motifFor(req({ nowMs: DAY2 }), 2)).id).toBe(rotation2.id);
+    expect(await redis.get(keys.dayPicked(2))).toBeUndefined();
+  });
+
+  it('the scheduler pins the winner before it reads the day’s motif, and credits the sub', async () => {
+    await weave('t2_ann', 'ann');
+    const winnerId = (await ballot()).find((id) => id !== rotation2.id)!;
+    await vote('t2_ann', winnerId);
+    const winner = MOTIFS.find((m) => m.id === winnerId)!;
+    const { submit, titles } = fakeSubmit();
+    const r = await createDailyPost(req({ nowMs: DAY2 }), submit, 'LoomDaily', false);
+    expect(titles[0]).toBe(`Loom #2 — ${winner.name} (picked by r/LoomDaily)`);
+    expect(await redis.get(keys.dayMotif(2))).toBe(winnerId);
+    const t = await getToday(req({ postId: r.postId, nowMs: DAY2 }));
+    expect(t.motif.id).toBe(winnerId);
+    expect(t.chosenByVote).toBe(true);
+  });
+
+  it('even if a player reads the day before the cron, they get the winner', async () => {
+    await weave('t2_ann', 'ann');
+    const winnerId = (await ballot()).find((id) => id !== rotation2.id)!;
+    await vote('t2_ann', winnerId);
+    expect((await motifFor(req({ nowMs: DAY2 }), 2)).id).toBe(winnerId);
+  });
+
+  it('a day that is already pinned is never overridden by votes', async () => {
+    await weave('t2_ann', 'ann');
+    const winnerId = (await ballot()).find((id) => id !== rotation2.id)!;
+    await vote('t2_ann', winnerId);
+    await redis.set(keys.dayMotif(2), rotation2.id);
+    expect(await pinVotedMotif(req({ nowMs: DAY2 }), 2)).toBeNull();
+    expect((await motifFor(req({ nowMs: DAY2 }), 2)).id).toBe(rotation2.id);
+  });
+
+  it('the rotation’s own pick can win too, and is credited', async () => {
+    await weave('t2_ann', 'ann');
+    await vote('t2_ann', rotation2.id);
+    const { submit, titles } = fakeSubmit();
+    await createDailyPost(req({ nowMs: DAY2 }), submit, 'LoomDaily', false);
+    expect(titles[0]).toBe(`Loom #2 — ${rotation2.name} (picked by r/LoomDaily)`);
+  });
+
+  it('today’s card says when the motif wasn’t chosen by vote', async () => {
+    expect((await getToday(req())).chosenByVote).toBe(false);
   });
 });

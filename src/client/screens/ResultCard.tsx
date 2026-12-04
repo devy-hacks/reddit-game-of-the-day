@@ -6,6 +6,7 @@ import type { Cloth } from '../../shared/weave';
 import { ClothSvg } from '../components/ClothSvg';
 import { api, ApiError } from '../lib/api';
 import { plural } from '../lib/ui';
+import { VotePanel } from './VotePanel';
 
 type Props = {
   result: SolveResult;
@@ -88,6 +89,8 @@ export function ResultCard({ result, cloth, pattern, justSolved, onBlanket, onTo
           title={`Your strip in ${palette.name}`}
         />
       </div>
+
+      <VotePanel pattern={pattern} onToast={onToast} />
 
       <section className="band-preview" aria-label="Today's band of the blanket">
         <p className="band-line">

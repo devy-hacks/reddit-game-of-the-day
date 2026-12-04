@@ -8,6 +8,7 @@ import type {
   ShareResponse,
   SolveRequest,
   SolveResponse,
+  VoteResponse,
   WarmupResponse,
   WeaverResponse,
 } from '../../shared/api';
@@ -60,5 +61,7 @@ export const api = {
   blanket: (month?: string) =>
     call<BlanketResponse>(`/api/blanket${month ? `?month=${encodeURIComponent(month)}` : ''}`),
   weaver: (username: string) => call<WeaverResponse>(`/api/weaver/${encodeURIComponent(username)}`),
+  vote: () => call<VoteResponse>('/api/vote'),
+  castVote: (motifId: string) => post<VoteResponse>('/api/vote', { motifId }),
   share: () => post<ShareResponse>('/api/share', {}),
 };

@@ -6,11 +6,12 @@ import type {
   Band,
   BlanketResponse,
   HintResponse,
-  WarmupResponse,
   Progress,
   SolveResult,
   Strip,
   TodayResponse,
+  VoteResponse,
+  WarmupResponse,
 } from '../../shared/api';
 import { BAND_PAGE } from '../../shared/api';
 import {
@@ -37,6 +38,7 @@ import {
 import type { Motif, ThreadingGuess, Tieup } from '../../shared/weave';
 import { keys } from './store';
 import type { RedisLike } from './store';
+import { candidatesFor, pinVotedMotif, voteCounts, votingOpen } from './vote';
 
 /** Who is asking and when. Built from Devvit's context in the routes. */
 export type Req = {
@@ -85,11 +87,17 @@ export async function dayForPost(req: Req): Promise<number> {
   return dayNumber(req.nowMs);
 }
 
-/** The motif for a day, pinned in Redis the first time so it never shifts. */
+/**
+ * The motif for a day, pinned in Redis the first time so it never shifts.
+ * Yesterday's vote is settled first, so whoever reads the day first (the cron,
+ * a player, the blanket) always sees the subreddit's pick.
+ */
 export async function motifFor(req: Req, day: number): Promise<Motif> {
   const pinned = await req.redis.get(keys.dayMotif(day));
   const found = pinned ? req.motifs.find((m) => m.id === pinned) : undefined;
   if (found) return found;
+  const voted = await pinVotedMotif(req, day);
+  if (voted) return voted;
   const motif = motifForDay(day, req.motifs);
   await req.redis.set(keys.dayMotif(day), motif.id);
   return motif;
@@ -160,11 +168,12 @@ function parseProgress(raw: string | undefined, motif: Motif): Progress | null {
 export async function getToday(req: Req): Promise<TodayResponse> {
   const day = await dayForPost(req);
   const motif = await motifFor(req, day);
-  const [bandSize, doneRaw, progressRaw, hintsRaw] = await Promise.all([
+  const [bandSize, doneRaw, progressRaw, hintsRaw, picked] = await Promise.all([
     req.redis.zCard(keys.dayBand(day)),
     req.userId ? req.redis.hGet(keys.dayDone(day), req.userId) : Promise.resolve(undefined),
     req.userId ? req.redis.get(keys.userProgress(req.userId, day)) : Promise.resolve(undefined),
     req.userId ? req.redis.hGet(keys.dayHints(day), req.userId) : Promise.resolve(undefined),
+    req.redis.get(keys.dayPicked(day)),
   ]);
   const strip = parseStrip(doneRaw);
   const result =
@@ -183,6 +192,7 @@ export async function getToday(req: Req): Promise<TodayResponse> {
     bandSize,
     hints: Number(hintsRaw) || 0,
     loggedIn: Boolean(req.userId),
+    chosenByVote: Boolean(picked),
   };
 }
 
@@ -301,6 +311,48 @@ export function getWarmup(req: Pick<Req, 'motifs' | 'nowMs'>): WarmupResponse {
   const motif = pool[Math.abs(day) % pool.length];
   if (!motif) throw new GameError('No warm-up today.', 404);
   return { status: 'ok', motif: toPublicMotif(motif), par: par(motif), levelLabel: LEVEL_LABEL.easy };
+}
+
+/** Tomorrow's ballot and the votes so far. Shows target cloths only, never a tie-up. */
+export async function getVote(req: Req): Promise<VoteResponse> {
+  const day = await dayForPost(req);
+  const ballot = await candidatesFor(req, day);
+  const ids = ballot.map((m) => m.id);
+  const [counts, open, mine] = await Promise.all([
+    voteCounts(req, day, ids),
+    votingOpen(req, day),
+    req.userId ? req.redis.hGet(keys.dayVoters(day), req.userId) : Promise.resolve(undefined),
+  ]);
+  return {
+    status: 'ok',
+    day,
+    open,
+    candidates: ballot.map((m) => ({ id: m.id, name: m.name, target: targetCloth(m) })),
+    counts: Object.fromEntries(ids.map((id, i) => [id, counts[i] ?? 0])),
+    total: counts.reduce((a, b) => a + b, 0),
+    myVote: mine && ids.includes(mine) ? mine : null,
+  };
+}
+
+/**
+ * One vote per weaver, and only after weaving today. A repeat vote is a no-op
+ * (HSETNX on the voters hash), so double taps can't count twice.
+ */
+export async function castVote(req: Req, body: unknown): Promise<VoteResponse> {
+  const { userId } = requireUser(req);
+  const motifId = typeof body === 'object' && body !== null ? (body as { motifId?: unknown }).motifId : undefined;
+  if (typeof motifId !== 'string') throw new GameError('Pick one of the three patterns.');
+  const day = await dayForPost(req);
+  if (!(await req.redis.hGet(keys.dayDone(day), userId))) {
+    throw new GameError('Weave today’s pattern first, then pick tomorrow’s.', 409);
+  }
+  const ballot = await candidatesFor(req, day);
+  if (!ballot.some((m) => m.id === motifId)) throw new GameError('That pattern isn’t on tomorrow’s ballot.');
+  if (!(await votingOpen(req, day))) throw new GameError('Voting has closed. Tomorrow’s pattern is set.', 409);
+  if (await req.redis.hSetNX(keys.dayVoters(day), userId, motifId)) {
+    await req.redis.hIncrBy(keys.dayVotes(day), motifId, 1);
+  }
+  return getVote(req);
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;

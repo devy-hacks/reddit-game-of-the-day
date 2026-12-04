@@ -47,6 +47,14 @@ export const keys = {
   dailyPosts: 'posts:daily',
   /** hash month -> postId for the monthly reveal. */
   revealPosts: 'posts:reveal',
+  /** JSON array of motif ids: the ballot for day d+1, voted on during day d. */
+  dayCandidates: (d: number) => `day:${d}:candidates`,
+  /** hash motifId -> votes cast during day d for day d+1. */
+  dayVotes: (d: number) => `day:${d}:votes`,
+  /** hash userId -> motifId. HSETNX makes it one vote per weaver. */
+  dayVoters: (d: number) => `day:${d}:voters`,
+  /** Set when day d's motif won the previous day's vote (value: total votes). */
+  dayPicked: (d: number) => `day:${d}:picked`,
   /** hash username -> highest flair milestone given. */
   flairGiven: 'flair:given',
 } as const;

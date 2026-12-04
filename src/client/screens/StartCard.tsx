@@ -42,6 +42,7 @@ export function StartCard({ today, settings, onToggle, onStart, onBlanket, onAbo
           <span>{today.motif.name}</span>
           <span className="level-tag">{today.levelLabel}</span>
         </p>
+        {today.chosenByVote && <p className="chosen-line">Chosen by this subreddit</p>}
       </div>
 
       <div className="start-actions">

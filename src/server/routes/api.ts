@@ -19,6 +19,8 @@ import {
   getStrip,
   getToday,
   getWarmup,
+  getVote,
+  castVote,
   saveProgress,
   solve,
 } from '../core/game';
@@ -73,6 +75,22 @@ api.get('/init', async (c) => {
 api.get('/warmup', (c) => {
   try {
     return c.json(getWarmup({ motifs: MOTIFS, nowMs: Date.now() }));
+  } catch (e) {
+    return fail(c, e);
+  }
+});
+
+api.get('/vote', async (c) => {
+  try {
+    return c.json(await getVote(await buildReq()));
+  } catch (e) {
+    return fail(c, e);
+  }
+});
+
+api.post('/vote', async (c) => {
+  try {
+    return c.json(await castVote(await buildReq(), await readJson(c)));
   } catch (e) {
     return fail(c, e);
   }

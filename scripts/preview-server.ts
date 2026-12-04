@@ -24,6 +24,8 @@ import {
   getStrip,
   getToday,
   getWarmup,
+  getVote,
+  castVote,
   saveProgress,
   solve,
 } from '../src/server/core/game';
@@ -94,6 +96,15 @@ app.get('/api/init', async (c) => {
   return r.ok ? c.json(r.v) : fail(c, r.e);
 });
 app.get('/api/warmup', (c) => c.json(getWarmup(req(user(c)))));
+app.get('/api/vote', async (c) => {
+  const r = await wrap(() => getVote(req(user(c))));
+  return r.ok ? c.json(r.v) : fail(c, r.e);
+});
+app.post('/api/vote', async (c) => {
+  const body = await c.req.json();
+  const r = await wrap(() => castVote(req(user(c)), body));
+  return r.ok ? c.json(r.v) : fail(c, r.e);
+});
 app.post('/api/progress', async (c) => {
   const body = await c.req.json();
   const r = await wrap(() => saveProgress(req(user(c)), body));

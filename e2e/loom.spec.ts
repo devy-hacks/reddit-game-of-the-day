@@ -78,6 +78,13 @@ test('full loop: solve → colourway → result → blanket', async ({ page }) =
   await page.getByRole('button', { name: 'Stitch it into the blanket' }).click();
   await expect(page.getByRole('heading', { name: /Woven in/ })).toBeVisible();
   await expect(page.getByText("You're the 3rd weaver today")).toBeVisible();
+  await expect(page.getByText('Pick tomorrow’s pattern')).toBeVisible();
+  await noPageScroll(page);
+  expect(await seriousViolations(page)).toEqual([]);
+
+  await page.getByRole('button', { name: /^Vote for / }).first().click();
+  await expect(page.getByText('Tomorrow’s pattern, so far')).toBeVisible();
+  await expect(page.locator('.vote-choice.mine')).toContainText('100%');
   await noPageScroll(page);
   expect(await seriousViolations(page)).toEqual([]);
 

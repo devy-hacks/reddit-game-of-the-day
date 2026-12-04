@@ -143,6 +143,10 @@ user:{userId}:inprogress:{d}-> current tie-up state (so a weaver can leave and r
 blanket:{m}:days            -> sorted set of day numbers in this month's blanket
 posts:daily / posts:reveal  -> hash day|month -> postId (cron never double-posts)
 flair:given                 -> hash username -> last flair text
+day:{d}:candidates          -> JSON array of 3 motif ids: the ballot for day d+1
+day:{d}:votes               -> hash motifId -> votes cast during day d
+day:{d}:voters              -> hash userId -> motifId (HSETNX = one vote each)
+day:{d}:picked              -> set when day d's motif won the vote (total votes)
 ```
 All keys live in `src/server/core/store.ts`. Submission is **idempotent** via `HSETNX day:{d}:done userId`. The server **re-computes the cloth from the submitted tie-up and verifies the match** before accepting. Never trust a client-sent "solved" flag.
 
@@ -154,6 +158,8 @@ All keys live in `src/server/core/store.ts`. Submission is **idempotent** via `H
 - `GET  /api/blanket?month=&offset=` → bands for the month (150 strips per band per page)
 - `GET  /api/weaver/:username` → snoovatar for the tapped strip
 - `POST /api/share` → comment
+- `GET  /api/vote` → tomorrow's 3 candidates (target cloth only) and live counts; `POST /api/vote` `{motifId}` (only after solving today)
+- `GET  /api/warmup` → an easy motif for newcomers, never stored
 - `/internal/scheduler/daily-post`, `/internal/scheduler/monthly-reveal`, `/internal/menu/post-now`, `/internal/menu/reveal-now`, `/internal/triggers/on-app-install`
 
 **Hint and solution logic live on the server**, so the solution never ships to the client.
@@ -215,6 +221,7 @@ Flair → monthly reveal post → sound → hidden-threading weekend mode (use 4
 - Devvit friction is logged in `FEEDBACK.md`.
 - Onboarding (replaces the ghost-hint plan in §6): the first tap on **Weave** opens a practice loom over the screen (`src/client/loom/Tutorial.tsx`, 2×2 tie-up, 4×4 cloth, one peg to find, hard-coded, never sent to the server). It sets the `onboarded` flag on finish or Skip. The **?** sheet replays it.
 - Tapping a peg flashes the block of cloth it controls for 600 ms (a steady outline when Still or reduced motion is on), so touch players see what hover shows on desktop.
+- **Pick tomorrow's pattern** (`src/server/core/vote.ts`): after weaving day d, players vote on 3 motifs for d+1 (the rotation's pick plus 2 others from the same level, none shown in the last 7 days). A clear winner with ≥1 vote is pinned as d+1's motif by `motifFor` the first time anything reads that day (the cron calls it explicitly too), and the post title gets `(picked by r/<sub>)`. A tie or no votes pins nothing, so the rotation decides. Voting closes at 00:00 UTC or once d+1 is pinned. The rotation itself doesn't shift, so a voted-in motif can come round again later.
 - A newcomer whose first visit lands on a hard or master day is offered an unranked warm-up (`GET /api/warmup`, an easy motif). It never touches Redis: no strip, no streak, no hints, no progress.
 
 ## 10. Working agreements
