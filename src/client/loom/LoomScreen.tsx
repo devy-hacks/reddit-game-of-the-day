@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TodayResponse } from '../../shared/api';
 import { WORKING_PALETTE } from '../../shared/palettes';
-import { clothEquals, matchCount, matchMask, mergeThreading, weave } from '../../shared/weave';
+import { clothEquals, matchCount, matchMask, mergeThreading, pegSquares, weave } from '../../shared/weave';
+import { plural, shaftLabel } from '../lib/ui';
 import type { ThreadingGuess, Tieup } from '../../shared/weave';
 import { ClothSvg } from '../components/ClothSvg';
 import { api, ApiError } from '../lib/api';
@@ -25,6 +26,8 @@ type Props = {
 };
 
 const SAVE_DELAY_MS = 1500;
+/** Moves past par before the hint button is gently pointed out. */
+const NUDGE_AFTER = 6;
 
 export function LoomScreen({ today, settings, onSolved, onToast, warmup }: Props) {
   const motif = today.motif;
@@ -93,6 +96,18 @@ export function LoomScreen({ today, settings, onSolved, onToast, warmup }: Props
     }
   };
 
+  const hint = state.hint;
+  const hintText =
+    hint?.kind === 'tieup'
+      ? `${hint.lift ? 'Lift' : 'Drop'} the glowing peg to fix ${plural(
+          pegSquares(threading, motif.treadling, hint.treadle, hint.shaft),
+          'square'
+        )}.`
+      : hint?.kind === 'threading'
+        ? `Tap the glowing ? until it shows ${shaftLabel(hint.shaft)}.`
+        : null;
+  const nudge = !warmup && !solved && !hint && today.loggedIn && state.moves >= today.par + NUDGE_AFTER;
+
   const palette = WORKING_PALETTE;
   const hasHidden = motif.hiddenThreading.length > 0;
   const announce = solved ? 'Woven! The cloth matches.' : `${count} of ${total} matched`;
@@ -158,10 +173,14 @@ export function LoomScreen({ today, settings, onSolved, onToast, warmup }: Props
       />
 
       <p className="caption" aria-live="polite">
-        {warmup && state.moves === 0 && 'A gentle one to warm up. It isn’t counted.'}
-        {hasHidden && !solved && threading.some((s) => s === null) && (
-          <>Two columns lost their thread. Tap a ? to try each shaft.</>
-        )}
+        {hintText ??
+          (warmup && state.moves === 0
+            ? 'A gentle one to warm up. It isn’t counted.'
+            : hasHidden && !solved && threading.some((s) => s === null)
+              ? 'Two columns lost their thread. Tap a ? to try each shaft.'
+              : nudge
+                ? 'Stuck? Try a hint thread.'
+                : null)}
       </p>
 
       <div className="loom-bottom">
@@ -193,7 +212,7 @@ export function LoomScreen({ today, settings, onSolved, onToast, warmup }: Props
           ) : (
             <button
               type="button"
-              className="btn quiet"
+              className={`btn quiet ${nudge ? 'nudge' : ''}`}
               onClick={() => void askHint()}
               disabled={hintBusy || solved || !today.loggedIn}
               title={today.loggedIn ? undefined : 'Log in to use hints'}

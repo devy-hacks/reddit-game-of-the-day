@@ -70,6 +70,23 @@ test('loom still fits a short inline post', async ({ page }) => {
   await noPageScroll(page);
 });
 
+test('a hint says exactly what to do and still fits a short inline post', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 520 });
+  await page.goto('/?user=hana');
+  await page.getByRole('button', { name: 'Weave' }).click();
+  await page.getByRole('button', { name: /Hint thread/ }).click();
+  await expect(page.getByText(/Tap the glowing \? until it shows \d\./)).toBeVisible();
+  for (const c of motif.hiddenThreading) {
+    for (let i = 0; i <= motif.threading[c]!; i++) {
+      await page.getByRole('button', { name: new RegExp(`Column ${c + 1} threading`) }).click();
+    }
+  }
+  await page.getByRole('button', { name: /Hint thread/ }).click();
+  await expect(page.getByText(/Lift the glowing peg to fix \d+ squares?\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Treadle D, shaft 4, down' })).toBeInViewport();
+  await noPageScroll(page);
+});
+
 test('full loop: solve → colourway → result → blanket', async ({ page }) => {
   await solve(page, 'dee');
   await expect(page.getByRole('heading', { name: 'Choose your colourway' })).toBeVisible();

@@ -178,6 +178,11 @@ button {
 .btn.quiet {
   background: transparent;
 }
+/* Someone is a while past par: point at the hint button, without motion. */
+.btn.quiet.nudge {
+  border-color: rgba(246, 211, 138, 0.9);
+  color: #f6d38a;
+}
 .btn.quiet.on {
   background: var(--bg-3);
   border-color: var(--ink-faint);
@@ -482,6 +487,11 @@ button {
 .cloth-focus.still rect {
   stroke: var(--focus);
   stroke-width: 0.1;
+}
+/* The squares a hint will fix: a steady, warm outline until the peg is changed. */
+.cloth-focus.hint rect {
+  stroke: rgba(246, 211, 138, 0.95);
+  stroke-width: 0.12;
 }
 @keyframes peg-flash {
   0% {

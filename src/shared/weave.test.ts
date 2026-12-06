@@ -12,6 +12,7 @@ import {
   matchMask,
   mergeThreading,
   par,
+  pegSquares,
   publicThreading,
   solveMotif,
   targetCloth,
@@ -243,12 +244,23 @@ describe('threading visibility', () => {
 describe('hints', () => {
   it('points at a wrong tie-up cell', () => {
     const hint = findHint(plain, emptyTieup(2, 2), undefined);
-    expect(hint).toEqual({ kind: 'tieup', treadle: 0, shaft: 0 });
+    expect(hint).toMatchObject({ kind: 'tieup', lift: true });
   });
 
   it('points at hidden threading before the tie-up', () => {
     const hint = findHint(master, tieupFromNumbers(twill22), undefined);
-    expect(hint).toEqual({ kind: 'threading', col: 4 });
+    expect(hint).toEqual({ kind: 'threading', col: 4, shaft: master.threading[4] });
+  });
+
+  it('picks the wrong peg that fixes the most squares', () => {
+    const guess = master.threading.map((s) => s);
+    // Treadle B (index 1) and shaft 2 (index 1) each appear 3 times: 9 squares.
+    expect(findHint(master, emptyTieup(4, 4), guess)).toEqual({ kind: 'tieup', treadle: 1, shaft: 1, lift: true });
+  });
+
+  it('counts the squares a peg controls', () => {
+    expect(pegSquares(master.threading, master.treadling, 1, 1)).toBe(9);
+    expect(pegSquares(master.threading, master.treadling, 0, 3)).toBe(4);
   });
 
   it('says none when everything is right', () => {
@@ -258,7 +270,7 @@ describe('hints', () => {
   it('flags a lifted cell that should be down', () => {
     const t = tieupFromNumbers(plain.solutionTieup);
     t[1]![0] = true;
-    expect(findHint(plain, t, undefined)).toEqual({ kind: 'tieup', treadle: 1, shaft: 0 });
+    expect(findHint(plain, t, undefined)).toEqual({ kind: 'tieup', treadle: 1, shaft: 0, lift: false });
   });
 });
 

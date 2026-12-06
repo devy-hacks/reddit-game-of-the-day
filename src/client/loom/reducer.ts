@@ -62,7 +62,7 @@ export function loomReducer(state: LoomState, action: LoomAction): LoomState {
       const cur = state.guess[action.col];
       const next = cur === null || cur === undefined ? 0 : (cur + 1) % action.shafts;
       const guess = state.guess.map((g, c) => (c === action.col ? next : g));
-      const hintDone = state.hint?.kind === 'threading' && state.hint.col === action.col;
+      const hintDone = state.hint?.kind === 'threading' && state.hint.col === action.col && state.hint.shaft === next;
       return {
         ...state,
         guess,

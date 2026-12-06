@@ -202,26 +202,45 @@ export function isFlatStripe(cloth: Cloth): boolean {
 }
 
 export type Hint =
-  | { kind: 'tieup'; treadle: number; shaft: number }
-  | { kind: 'threading'; col: number }
+  | { kind: 'tieup'; treadle: number; shaft: number; lift: boolean }
+  | { kind: 'threading'; col: number; shaft: number }
   | { kind: 'none' };
 
 /**
- * Point at one thing that is currently wrong. Hidden threading comes first,
- * because the tie-up can't be read correctly until the columns are right.
- * Prefers a cell that actually shows in the cloth.
+ * Point at one thing that is currently wrong, and say what it should be.
+ * Hidden threading comes first, because the tie-up can't be read correctly
+ * until the columns are right. Among wrong pegs, pick the one that fixes the
+ * most squares of cloth, so a hint always makes a visible difference.
  */
 export function findHint(motif: Motif, tieup: Tieup, guess: ThreadingGuess | undefined): Hint {
   for (const c of motif.hiddenThreading) {
-    if (guess?.[c] !== motif.threading[c]) return { kind: 'threading', col: c };
+    if (guess?.[c] !== motif.threading[c]) return { kind: 'threading', col: c, shaft: motif.threading[c]! };
   }
   const solution = tieupFromNumbers(motif.solutionTieup);
+  let best: Hint = { kind: 'none' };
+  let bestSquares = -1;
   for (let t = 0; t < motif.treadles; t++) {
     for (let s = 0; s < motif.shafts; s++) {
-      if ((tieup[t]?.[s] ?? false) !== solution[t]![s]) return { kind: 'tieup', treadle: t, shaft: s };
+      const want = solution[t]![s]!;
+      if ((tieup[t]?.[s] ?? false) === want) continue;
+      const squares = pegSquares(motif.threading, motif.treadling, t, s);
+      if (squares > bestSquares) {
+        best = { kind: 'tieup', treadle: t, shaft: s, lift: want };
+        bestSquares = squares;
+      }
     }
   }
-  return { kind: 'none' };
+  return best;
+}
+
+/** How many cloth squares one tie-up peg controls (its treadle's rows × its shaft's columns). */
+export function pegSquares(
+  threading: readonly (number | null)[],
+  treadling: readonly number[],
+  treadle: number,
+  shaft: number
+): number {
+  return treadling.filter((t) => t === treadle).length * threading.filter((s) => s === shaft).length;
 }
 
 /** Shape-check a tie-up the client sent. */

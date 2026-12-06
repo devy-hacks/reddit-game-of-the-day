@@ -7,6 +7,7 @@ import { MOTIFS } from '../shared/motifs';
 import { par, toPublicMotif } from '../shared/weave';
 import { hitTest, layoutBlanket } from './blanket/layout';
 import { About } from './components/About';
+import { api } from './lib/api';
 import { LoomScreen } from './loom/LoomScreen';
 import { Tutorial } from './loom/Tutorial';
 import { initLoom, loomReducer } from './loom/reducer';
@@ -122,7 +123,7 @@ describe('loom reducer', () => {
 
   it('a hint is cleared once you act on it', () => {
     let s = initLoom(motif, null, 0);
-    s = loomReducer(s, { type: 'hint', hint: { kind: 'tieup', treadle: 0, shaft: 0 }, hints: 1 });
+    s = loomReducer(s, { type: 'hint', hint: { kind: 'tieup', treadle: 0, shaft: 0, lift: true }, hints: 1 });
     expect(s.hint).not.toBeNull();
     expect(s.hints).toBe(1);
     s = loomReducer(s, { type: 'toggle', treadle: 0, shaft: 0 });
@@ -131,9 +132,40 @@ describe('loom reducer', () => {
 
   it('a hint for a different cell stays put', () => {
     let s = initLoom(motif, null, 0);
-    s = loomReducer(s, { type: 'hint', hint: { kind: 'tieup', treadle: 1, shaft: 1 }, hints: 1 });
+    s = loomReducer(s, { type: 'hint', hint: { kind: 'tieup', treadle: 1, shaft: 1, lift: true }, hints: 1 });
     s = loomReducer(s, { type: 'toggle', treadle: 0, shaft: 0 });
-    expect(s.hint).toEqual({ kind: 'tieup', treadle: 1, shaft: 1 });
+    expect(s.hint).toEqual({ kind: 'tieup', treadle: 1, shaft: 1, lift: true });
+  });
+});
+
+describe('hint threads', () => {
+  it('a threading hint waits until the column shows the right shaft', () => {
+    const col = master.hiddenThreading[0]!;
+    const want = master.threading[col]!;
+    let s = initLoom(toPublicMotif(master), null, 0);
+    s = loomReducer(s, { type: 'hint', hint: { kind: 'threading', col, shaft: want }, hints: 1 });
+    for (let i = 0; i < want; i++) {
+      s = loomReducer(s, { type: 'cycleThread', col, shafts: master.shafts });
+      expect(s.hint).not.toBeNull();
+    }
+    s = loomReducer(s, { type: 'cycleThread', col, shafts: master.shafts });
+    expect(s.guess[col]).toBe(want);
+    expect(s.hint).toBeNull();
+  });
+
+  it('the loom says which way to move the hinted peg', async () => {
+    const t = today();
+    const hintSpy = vi.spyOn(api, 'hint').mockResolvedValue({
+      status: 'ok',
+      hint: { kind: 'tieup', treadle: 0, shaft: 0, lift: true },
+      hints: 1,
+    });
+    render(<LoomScreen today={t} settings={settings} onSolved={() => {}} onToast={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Hint thread/ }));
+    });
+    expect(await screen.findByText(/Lift the glowing peg to fix \d+ squares?\./)).toBeTruthy();
+    hintSpy.mockRestore();
   });
 });
 

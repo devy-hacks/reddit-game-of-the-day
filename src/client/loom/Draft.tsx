@@ -99,6 +99,9 @@ export function Draft(p: Props) {
               className="cloth-svg"
             />
             {p.focus && <Outline cell={p.focus} treadling={p.treadling} threading={p.threading} />}
+            {p.hint?.kind === 'tieup' && !p.focus && (
+              <Outline cell={p.hint} treadling={p.treadling} threading={p.threading} className="hint" />
+            )}
             {p.flash && (
               <Outline
                 key={p.flash.n}
