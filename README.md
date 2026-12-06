@@ -4,6 +4,17 @@
 
 An entry for Reddit's Game of the Day Hackathon, built on Devvit Web.
 
+<p align="center">
+  <img src="docs/start-card.png" width="200" alt="The start card: the Loom wordmark, Loom #4 for Friday 4 December, today's Diamond pattern, a Weave button and the line 'No timer. Undo is free.'">
+  <img src="docs/loom-hint.png" width="200" alt="The loom partway through: 34 of 64 squares matched, a glowing peg in the tie-up grid, nine squares of cloth outlined, and the caption 'Lift the glowing peg to fix 9 squares.'">
+  <img src="docs/result.png" width="200" alt="The result card: 'Woven in 8 (par 8)', the Diamond woven in deep red and cream, a vote for tomorrow's pattern, and today's band of strips">
+  <img src="docs/blanket.png" width="200" alt="The December blanket: four daily bands of woven strips inside a zigzag border">
+</p>
+
+<p align="center"><img src="docs/solve.gif" width="260" alt="Weaving the Diamond: tapping pegs fills the cloth to 64 of 64, the colourway picker opens, the strip joins today's band, and the blanket appears"></p>
+
+<p align="center"><sub>Captured at phone size (360×640) from the local preview build (<code>npm run preview</code>), which runs the real game logic. The other weavers in the band and blanket are sample data from the preview, not real players.</sub></p>
+
 ---
 
 ## For judges
@@ -11,7 +22,7 @@ An entry for Reddit's Game of the Day Hackathon, built on Devvit Web.
 **The 30-second tour**
 
 1. Open today's Loom post. Tap **Weave**. It plays inline, right in the feed.
-2. The small square top-left is the pattern. Tap pegs in the **tie-up** grid at the bottom. Each peg says "this treadle lifts this shaft", and flipping one changes a whole repeating block of the cloth at once.
+2. The small square top-left is the pattern. Tap pegs in the **tie-up** grid at the bottom. Each peg says "this treadle lifts this shaft", and flipping one changes a whole repeating block of the cloth at once. Stuck? **Hint thread** tells you which peg to lift or drop and outlines the squares it fixes.
 3. Match the pattern. The shuttle sweeps across, and you pick one of six colourways.
 4. Your strip joins **today's band** of the community blanket, next to everyone else's. Tap **See the blanket**, then tap any strip to meet its weaver.
 
@@ -22,7 +33,7 @@ More detail, including how to test cold start, is in **[JUDGES.md](JUDGES.md)**.
 | | |
 |---|---|
 | Reddit features | Custom posts (inline), scheduler (daily post + monthly reveal), Redis, comments (as the user, with an app fallback), snoovatars, user flair, mod menu actions, install trigger |
-| Tests | 176 Vitest tests (weave maths, solver, motif validation, server verification, idempotent submit, band order, components + axe) and 7 Playwright browser tests (full loop, keyboard play, no page scroll at 360×640, axe with colour contrast) |
+| Tests | 216 Vitest tests (weave maths, solver, hints, motif validation, server verification, idempotent submit, band order, components + axe) and 14 Playwright browser tests (full loop, onboarding, hints, keyboard play, no page scroll at 360×640, axe with colour contrast) |
 | Content | 35 hand-checked motifs, each with exactly one answer (checked by a solver in CI) |
 
 ---

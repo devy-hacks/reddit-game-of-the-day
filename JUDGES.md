@@ -53,8 +53,8 @@ To test locally without Reddit: `npm run build && PREVIEW_SEED=0 npm run preview
 
 ## How we test
 
-- **176 Vitest tests:** cloth computation, matching, the uniqueness solver (including hidden threading), par, hints, input validation, palettes (contrast plus simulated protanopia, deuteranopia, tritanopia and achromatopsia), the calendar and weekly difficulty ramp, share text, motif schema and design rules, server verification, idempotent submit, band ordering, blanket paging, scheduled posts, the loom reducer, blanket layout, and rendered components checked with axe-core.
-- **7 Playwright tests** in a real Chromium: the full loop (solve → colourway → result → blanket), returning after solving, keyboard-only play, no page scroll at 360×640, the loom fitting a short 360×520 inline post, and **@axe-core/playwright with zero serious or critical violations** (WCAG 2.1 A/AA, including colour contrast) on every screen and in high-contrast mode.
+- **216 Vitest tests:** cloth computation, matching, the uniqueness solver (including hidden threading), par, hints, input validation, palettes (contrast plus simulated protanopia, deuteranopia, tritanopia and achromatopsia), the calendar and weekly difficulty ramp, share text, motif schema and design rules, server verification, idempotent submit, band ordering, blanket paging, scheduled posts, the loom reducer, blanket layout, and rendered components checked with axe-core.
+- **14 Playwright tests** in a real Chromium: the full loop (solve → colourway → result → blanket), returning after solving, the practice loom and warm-up for newcomers, hints that say what to do, keyboard-only play, touch outlines, no page scroll at 360×640, the loom fitting a short 360×520 inline post, and **@axe-core/playwright with zero serious or critical violations** (WCAG 2.1 A/AA, including colour contrast) on every screen and in high-contrast mode.
 - **Motif validator** (`npm run validate:motifs`, in CI): schema, sizes per level, exactly one answer, par ≥ 2, no flat stripes, no duplicate cloths or names.
 - **CI** (GitHub Actions): typecheck, lint, unit tests, motif validator, build, then the browser tests.
 
