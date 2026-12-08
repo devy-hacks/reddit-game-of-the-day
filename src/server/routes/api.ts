@@ -4,6 +4,7 @@ import { context, reddit, redis } from '@devvit/web/server';
 import type {
   ErrorResponse,
   InitResponse,
+  JoinResponse,
   ShareResponse,
   SolveResponse,
   WeaverResponse,
@@ -158,6 +159,24 @@ api.get('/weaver/:username', async (c) => {
     return c.json<WeaverResponse>({ status: 'ok', username, snoovatar });
   } catch {
     return c.json<WeaverResponse>({ status: 'ok', username, snoovatar: null });
+  }
+});
+
+/**
+ * "Get tomorrow's pattern in your feed": joins the subreddit as the weaver, so
+ * the next daily post shows up at home. A no-op if they're already a member.
+ */
+api.post('/join', async (c) => {
+  try {
+    const req = await buildReq();
+    if (!req.userId) throw new GameError('Log in to join.', 401);
+    await reddit.subscribeToCurrentSubreddit();
+    await redis.set(keys.userJoined(req.userId), '1');
+    return c.json<JoinResponse>({ status: 'ok', joined: true });
+  } catch (e) {
+    if (e instanceof GameError) return fail(c, e);
+    console.error('Loom join error', e);
+    return c.json<ErrorResponse>({ status: 'error', message: "Couldn't join just now. Try again in a moment." }, 500);
   }
 });
 

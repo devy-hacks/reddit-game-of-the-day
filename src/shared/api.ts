@@ -1,3 +1,4 @@
+import type { WeekDay } from './calendar';
 import type { Cloth, Hint, Level, PublicMotif, ThreadingGuess, Tieup } from './weave';
 
 export type ErrorResponse = { status: 'error'; message: string };
@@ -24,6 +25,12 @@ export type SolveResult = {
   alreadySolved: boolean;
   /** Set when a strip count milestone earned flair just now. */
   flair: string | null;
+  /** Monday to Sunday of this week, marked woven or not. */
+  week: WeekDay[];
+  /** Tomorrow's difficulty, e.g. "Steady". */
+  tomorrowLabel: string;
+  /** Tapped "get tomorrow's pattern in your feed" (joined the subreddit through Loom). */
+  joined: boolean;
 };
 
 export type TodayResponse = {
@@ -40,6 +47,8 @@ export type TodayResponse = {
   bandSize: number;
   hints: number;
   loggedIn: boolean;
+  /** Consecutive days woven up to yesterday or today (0 for newcomers and logged-out readers). */
+  streak: number;
   /** Today's motif won yesterday's "pick tomorrow's pattern" vote. */
   chosenByVote: boolean;
 };
@@ -136,6 +145,8 @@ export type VoteResponse = {
 };
 
 export type VoteRequest = { motifId: string };
+
+export type JoinResponse = { status: 'ok'; joined: boolean };
 
 export type ShareResponse = { status: 'ok'; asUser: boolean; commentUrl: string | null };
 

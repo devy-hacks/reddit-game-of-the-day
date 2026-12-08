@@ -89,3 +89,28 @@ export function currentStreak(days: readonly number[], today: number): number {
   }
   return n;
 }
+
+/** One pip of the "your week" row on the result card. */
+export type WeekDay = { day: number; level: Level; woven: boolean };
+
+/**
+ * Monday to Sunday of the week holding `today`, following the difficulty ramp
+ * (Gentle → Master weave), each marked woven or not. Days before Loom #1 are
+ * left out, so the first week is short.
+ */
+export function weekOf(today: number, woven: readonly number[]): WeekDay[] {
+  const set = new Set(woven);
+  const weekday = dateForDay(today).getUTCDay(); // 0 = Sunday
+  const monday = today - ((weekday + 6) % 7);
+  const out: WeekDay[] = [];
+  for (let d = monday; d < monday + 7; d++) {
+    if (d < 1) continue;
+    out.push({ day: d, level: levelForDay(d), woven: set.has(d) });
+  }
+  return out;
+}
+
+/** Milliseconds until the next 00:00 UTC, when a new pattern arrives. */
+export function msUntilNextDay(nowMs: number): number {
+  return DAY_MS - ((nowMs - EPOCH_MS) % DAY_MS);
+}

@@ -575,3 +575,45 @@ describe('pick tomorrow’s pattern (vote)', () => {
     expect((await getToday(req())).chosenByVote).toBe(false);
   });
 });
+
+describe('coming back tomorrow', () => {
+  const D = 86_400_000;
+  async function weaveOn(day: number) {
+    const postId = `t3_day${day}`;
+    await redis.set(keys.postDay(postId), String(day));
+    const m = motifForDay(day, MOTIFS);
+    return solve(req({ postId, nowMs: DAY1 + (day - 1) * D }), { ...answer(m), palette: 'ochre-indigo' });
+  }
+
+  it('the result carries this week, the streak and tomorrow’s level', async () => {
+    await weaveOn(6);
+    await weaveOn(7);
+    const r = await weaveOn(8); // Tue 8 Dec
+    expect(r.streak).toBe(3);
+    expect(r.week.map((w) => w.day)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(r.week.filter((w) => w.woven).map((w) => w.day)).toEqual([7, 8]);
+    expect(r.tomorrowLabel).toBe('Steady'); // Wed is medium
+    expect(r.joined).toBe(false);
+  });
+
+  it('today shows a returning weaver their streak before they play', async () => {
+    await weaveOn(6);
+    await weaveOn(7);
+    await redis.set(keys.postDay('t3_day8'), '8');
+    const t = await getToday(req({ postId: 't3_day8', nowMs: DAY1 + 7 * D }));
+    expect(t.result).toBeNull();
+    expect(t.streak).toBe(2);
+  });
+
+  it('a missed day resets the streak quietly, and logged-out readers get 0', async () => {
+    await weaveOn(5);
+    await redis.set(keys.postDay('t3_day8'), '8');
+    expect((await getToday(req({ postId: 't3_day8', nowMs: DAY1 + 7 * D }))).streak).toBe(0);
+    expect((await getToday(req({ postId: 't3_day8', userId: undefined, username: undefined }))).streak).toBe(0);
+  });
+
+  it('remembers that a weaver joined the subreddit', async () => {
+    await redis.set(keys.userJoined('t2_ann'), '1');
+    expect((await weaveOn(8)).joined).toBe(true);
+  });
+});

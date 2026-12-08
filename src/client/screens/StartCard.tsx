@@ -43,6 +43,13 @@ export function StartCard({ today, settings, onToggle, onStart, onBlanket, onAbo
           <span className="level-tag">{today.levelLabel}</span>
         </p>
         {today.chosenByVote && <p className="chosen-line">Chosen by this subreddit</p>}
+        {today.streak > 0 && !today.result && (
+          <p className="chosen-line streak-line">
+            {today.streak === 1
+              ? 'You wove yesterday. Today makes it two in a row.'
+              : `${today.streak} days in a row. Today keeps it going.`}
+          </p>
+        )}
       </div>
 
       <div className="start-actions">

@@ -55,6 +55,8 @@ export const keys = {
   dayVoters: (d: number) => `day:${d}:voters`,
   /** Set when day d's motif won the previous day's vote (value: total votes). */
   dayPicked: (d: number) => `day:${d}:picked`,
+  /** "1" once the weaver joined the subreddit from the result card. */
+  userJoined: (userId: string) => `user:${userId}:joined`,
   /** hash username -> highest flair milestone given. */
   flairGiven: 'flair:given',
 } as const;

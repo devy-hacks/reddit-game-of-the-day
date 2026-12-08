@@ -125,6 +125,13 @@ app.get('/api/blanket', async (c) => {
   return r.ok ? c.json(r.v) : fail(c, r.e);
 });
 app.get('/api/weaver/:name', (c) => c.json({ status: 'ok', username: c.req.param('name'), snoovatar: null }));
+// Joining the subreddit can't happen locally; remember the tap like the real route does.
+app.post('/api/join', async (c) => {
+  const name = user(c);
+  if (!name) return c.json({ status: 'error', message: 'Log in to join.' }, 401);
+  await redis.set(keys.userJoined(req(name).userId!), '1');
+  return c.json({ status: 'ok', joined: true });
+});
 app.post('/api/share', async (c) => {
   const r = await wrap(() => getStrip(req(user(c))));
   if (!r.ok) return fail(c, r.e);

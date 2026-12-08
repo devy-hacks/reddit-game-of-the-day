@@ -10,6 +10,18 @@ Thank you for playing. This page is the short way through.
 4. **The result card.** Moves against par, hints used, and your strip flying into today's band of the community blanket.
 5. **The blanket.** Each band is a day; each strip is a weaver. Tap a strip to see who wove it (name, snoovatar, moves). **Find my strips** highlights yours.
 
+## Why people come back tomorrow
+
+Loom is built around one day at a time, with gentle reasons to return and no punishment for missing a day.
+
+- **The week climbs.** Monday is Gentle (2×2), the weekend is the Master weave (4×4 with hidden threads). The result card shows **your week** as seven pips that grow along that ramp, filled for each day you wove, so Saturday's big weave is always in view.
+- **The subreddit picks tomorrow.** After weaving, you vote on tomorrow's pattern from three small cloths. When the vote picks it, the next post says so: *"Chosen by this subreddit."*
+- **Your strip is waiting in the band.** The cold-start line ("Come back tonight to see the band fill in") is true: tonight the band has grown around your strip.
+- **A soft countdown, not a timer.** *"Tomorrow: Steady · opens in 7 h 12 m."* Nothing is timed while you play.
+- **One tap to keep it in your feed.** *"Get tomorrow's pattern in your feed"* joins the subreddit (`reddit.subscribeToCurrentSubreddit`), so the next daily post turns up at home. It's offered once and then gets out of the way.
+- **Streaks that forgive.** The start card welcomes you back ("3 days in a row. Today keeps it going."). A streak survives until you've missed a whole day, and a broken one is never mentioned. Flair arrives at 3 and 7 strips.
+- **The blanket grows all month.** On the 1st, the scheduler posts the finished blanket with every weaver's strip in it.
+
 ## What makes it Reddit-y
 
 - **The community is the canvas.** Every strip carries a real `u/name`, placed in the order people finished. The blanket only exists because the subreddit weaves it together.
@@ -30,6 +42,7 @@ Thank you for playing. This page is the short way through.
 | Mod menu actions | "Post today's Loom now" and "Post last month's blanket" |
 | Install trigger | Posts today's Loom as soon as the app is installed |
 | Login prompt | `showLoginPrompt` for logged-out players who finish a weave |
+| Subscribe | `reddit.subscribeToCurrentSubreddit` behind "Get tomorrow's pattern in your feed" |
 
 ## How to test cold start
 
@@ -53,7 +66,7 @@ To test locally without Reddit: `npm run build && PREVIEW_SEED=0 npm run preview
 
 ## How we test
 
-- **216 Vitest tests:** cloth computation, matching, the uniqueness solver (including hidden threading), par, hints, input validation, palettes (contrast plus simulated protanopia, deuteranopia, tritanopia and achromatopsia), the calendar and weekly difficulty ramp, share text, motif schema and design rules, server verification, idempotent submit, band ordering, blanket paging, scheduled posts, the loom reducer, blanket layout, and rendered components checked with axe-core.
+- **229 Vitest tests:** cloth computation, matching, the uniqueness solver (including hidden threading), par, hints, input validation, palettes (contrast plus simulated protanopia, deuteranopia, tritanopia and achromatopsia), the calendar and weekly difficulty ramp, share text, motif schema and design rules, server verification, idempotent submit, band ordering, blanket paging, scheduled posts, the loom reducer, blanket layout, and rendered components checked with axe-core.
 - **14 Playwright tests** in a real Chromium: the full loop (solve → colourway → result → blanket), returning after solving, the practice loom and warm-up for newcomers, hints that say what to do, keyboard-only play, touch outlines, no page scroll at 360×640, the loom fitting a short 360×520 inline post, and **@axe-core/playwright with zero serious or critical violations** (WCAG 2.1 A/AA, including colour contrast) on every screen and in high-contrast mode.
 - **Motif validator** (`npm run validate:motifs`, in CI): schema, sizes per level, exactly one answer, par ≥ 2, no flat stripes, no duplicate cloths or names.
 - **CI** (GitHub Actions): typecheck, lint, unit tests, motif validator, build, then the browser tests.

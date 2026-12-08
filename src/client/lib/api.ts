@@ -4,6 +4,7 @@ import type {
   HintRequest,
   HintResponse,
   InitResponse,
+  JoinResponse,
   ProgressRequest,
   ShareResponse,
   SolveRequest,
@@ -58,6 +59,7 @@ export const api = {
   progress: (body: ProgressRequest) => post<{ status: 'ok' }>('/api/progress', body),
   hint: (body: HintRequest) => post<HintResponse>('/api/hint', body),
   solve: (body: SolveRequest) => post<SolveResponse>('/api/solve', body),
+  join: () => post<JoinResponse>('/api/join', {}),
   blanket: (month?: string) =>
     call<BlanketResponse>(`/api/blanket${month ? `?month=${encodeURIComponent(month)}` : ''}`),
   weaver: (username: string) => call<WeaverResponse>(`/api/weaver/${encodeURIComponent(username)}`),

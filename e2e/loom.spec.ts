@@ -99,6 +99,16 @@ test('full loop: solve → colourway → result → blanket', async ({ page }) =
   await noPageScroll(page);
   expect(await seriousViolations(page)).toEqual([]);
 
+  // Your week: seven pips, today ringed and woven, and a soft line about tomorrow.
+  // (Loom #1 was a Tuesday, so the very first week has six pips.)
+  expect(await page.locator('.week-pip').count()).toBeGreaterThanOrEqual(6);
+  await expect(page.locator('.week-pip.is-today.woven')).toHaveCount(1);
+  await expect(page.locator('.week-next')).toContainText(/Tomorrow: \w+.* · opens in/);
+  await page.getByRole('button', { name: 'Get tomorrow’s pattern in your feed' }).click();
+  await expect(page.getByText('Joined. Tomorrow’s pattern will be in your feed.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /in your feed/ })).toHaveCount(0);
+  await noPageScroll(page);
+
   await page.getByRole('button', { name: /^Vote for / }).first().click();
   await expect(page.getByText('Tomorrow’s pattern, so far')).toBeVisible();
   await expect(page.locator('.vote-choice.mine')).toContainText('100%');

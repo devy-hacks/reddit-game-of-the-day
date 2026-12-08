@@ -17,6 +17,7 @@ import { BAND_PAGE } from '../../shared/api';
 import {
   LEVEL_LABEL,
   currentStreak,
+  weekOf,
   daysInMonth,
   dayNumber,
   formatDay,
@@ -134,7 +135,11 @@ async function resultFor(
   userId: string,
   alreadySolved: boolean
 ): Promise<SolveResult> {
-  const [bandSize, days] = await Promise.all([req.redis.zCard(keys.dayBand(day)), daysWoven(req, userId)]);
+  const [bandSize, days, joined] = await Promise.all([
+    req.redis.zCard(keys.dayBand(day)),
+    daysWoven(req, userId),
+    req.redis.get(keys.userJoined(userId)),
+  ]);
   return {
     day,
     motifName: motif.name,
@@ -148,6 +153,9 @@ async function resultFor(
     streak: currentStreak(days, dayNumber(req.nowMs)),
     alreadySolved,
     flair: null,
+    week: weekOf(day, days),
+    tomorrowLabel: LEVEL_LABEL[levelForDay(day + 1)],
+    joined: joined === '1',
   };
 }
 
@@ -178,6 +186,11 @@ export async function getToday(req: Req): Promise<TodayResponse> {
   const strip = parseStrip(doneRaw);
   const result =
     strip && req.userId ? await resultFor(req, day, motif, strip, req.userId, true) : null;
+  const streak = result
+    ? result.streak
+    : req.userId
+      ? currentStreak(await daysWoven(req, req.userId), dayNumber(req.nowMs))
+      : 0;
   return {
     status: 'ok',
     kind: 'daily',
@@ -192,6 +205,7 @@ export async function getToday(req: Req): Promise<TodayResponse> {
     bandSize,
     hints: Number(hintsRaw) || 0,
     loggedIn: Boolean(req.userId),
+    streak,
     chosenByVote: Boolean(picked),
   };
 }

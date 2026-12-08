@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Band, TodayResponse, VoteResponse } from '../shared/api';
+import type { Band, SolveResult, TodayResponse, VoteResponse } from '../shared/api';
+import { weekOf } from '../shared/calendar';
+import { targetCloth } from '../shared/weave';
 import { MOTIFS } from '../shared/motifs';
 import { par, toPublicMotif } from '../shared/weave';
 import { hitTest, layoutBlanket } from './blanket/layout';
@@ -13,6 +15,7 @@ import { Tutorial } from './loom/Tutorial';
 import { initLoom, loomReducer } from './loom/reducer';
 import type { Settings } from './lib/settings';
 import { Colourway } from './screens/Colourway';
+import { ResultCard } from './screens/ResultCard';
 import { StartCard } from './screens/StartCard';
 import { VotePanel } from './screens/VotePanel';
 
@@ -36,6 +39,7 @@ function today(m = easy): TodayResponse {
     bandSize: 0,
     hints: 0,
     loggedIn: true,
+    streak: 0,
     chosenByVote: false,
   };
 }
@@ -477,5 +481,88 @@ describe('pick tomorrow’s pattern', () => {
     const t = { ...today(), chosenByVote: true };
     render(<StartCard today={t} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} />);
     expect(screen.getByText('Chosen by this subreddit')).toBeTruthy();
+  });
+});
+
+describe('coming back tomorrow', () => {
+  function result(over: Partial<SolveResult> = {}): SolveResult {
+    return {
+      day: 8,
+      motifName: easy.name,
+      moves: 4,
+      par: 4,
+      hints: 0,
+      palette: 'ochre-indigo',
+      position: 2,
+      bandSize: 2,
+      daysWoven: 3,
+      streak: 3,
+      alreadySolved: false,
+      flair: null,
+      week: weekOf(8, [6, 7, 8]),
+      tomorrowLabel: 'Steady',
+      joined: false,
+      ...over,
+    };
+  }
+
+  function renderResult(r: SolveResult, onToast = vi.fn()) {
+    vi.spyOn(api, 'blanket').mockRejectedValue(new Error('offline'));
+    vi.spyOn(api, 'vote').mockRejectedValue(new Error('offline'));
+    return render(
+      <ResultCard result={r} cloth={targetCloth(easy)} pattern={false} justSolved={false} onBlanket={vi.fn()} onToast={onToast} />
+    );
+  }
+
+  it('shows the week climbing to the master weave, the streak, and tomorrow', async () => {
+    const { container } = renderResult(result());
+    await act(async () => {});
+    const pips = screen.getAllByRole('listitem');
+    expect(pips).toHaveLength(7);
+    expect(pips[0]!.getAttribute('aria-label')).toBe('Mon 7 Dec, Gentle: woven');
+    expect(pips[1]!.getAttribute('aria-label')).toBe('Tue 8 Dec, Gentle: woven');
+    expect(pips[6]!.getAttribute('aria-label')).toBe('Sun 13 Dec, Master weave: to come');
+    expect(screen.getByText('3 days in a row')).toBeTruthy();
+    expect(container.querySelector('.week-next')?.textContent).toMatch(/^Tomorrow: Steady · opens in \d+ (h \d+ )?m$/);
+    expect(await serious(container)).toEqual([]);
+  });
+
+  it('joins the subreddit once, then hides the offer', async () => {
+    const joinSpy = vi.spyOn(api, 'join').mockResolvedValue({ status: 'ok', joined: true });
+    const onToast = vi.fn();
+    renderResult(result(), onToast);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /tomorrow’s pattern in your feed/ }));
+    });
+    expect(joinSpy).toHaveBeenCalledOnce();
+    expect(onToast).toHaveBeenCalledWith(expect.stringContaining('Joined'));
+    expect(screen.queryByRole('button', { name: /in your feed/ })).toBeNull();
+  });
+
+  it('keeps the offer when joining fails, with a gentle message', async () => {
+    vi.spyOn(api, 'join').mockRejectedValue(new Error('nope'));
+    const onToast = vi.fn();
+    renderResult(result(), onToast);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /in your feed/ }));
+    });
+    expect(onToast).toHaveBeenCalledWith(expect.stringContaining('Try again'));
+    expect(screen.getByRole('button', { name: /in your feed/ })).toBeTruthy();
+  });
+
+  it('does not offer to join someone who already joined', async () => {
+    renderResult(result({ joined: true }));
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: /in your feed/ })).toBeNull();
+  });
+
+  it('the start card welcomes back a weaver on a streak', () => {
+    render(<StartCard today={{ ...today(), streak: 4 }} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} />);
+    expect(screen.getByText('4 days in a row. Today keeps it going.')).toBeTruthy();
+  });
+
+  it('the start card says nothing about streaks to a newcomer', () => {
+    render(<StartCard today={today()} settings={settings} onToggle={vi.fn()} onStart={vi.fn()} onBlanket={vi.fn()} onAbout={vi.fn()} />);
+    expect(screen.queryByText(/in a row/)).toBeNull();
   });
 });

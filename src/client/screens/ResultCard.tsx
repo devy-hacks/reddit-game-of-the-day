@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Band, SolveResult } from '../../shared/api';
 import { COLD_START_THRESHOLD } from '../../shared/api';
+import { LEVEL_LABEL, formatDay, msUntilNextDay } from '../../shared/calendar';
+import type { WeekDay } from '../../shared/calendar';
 import { PALETTES, paletteById } from '../../shared/palettes';
 import type { Cloth } from '../../shared/weave';
 import { ClothSvg } from '../components/ClothSvg';
@@ -30,6 +32,8 @@ export function ResultCard({ result, cloth, pattern, justSolved, onBlanket, onTo
   const palette = paletteById(result.palette) ?? PALETTES[0]!;
   const [band, setBand] = useState<Band | null>(null);
   const [sharing, setSharing] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [joined, setJoined] = useState(result.joined);
+  const [joining, setJoining] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -55,6 +59,19 @@ export function ResultCard({ result, cloth, pattern, justSolved, onBlanket, onTo
     } catch (e) {
       setSharing('idle');
       onToast(e instanceof ApiError ? e.message : "Couldn't post the comment. Try again.");
+    }
+  };
+
+  const join = async () => {
+    setJoining(true);
+    try {
+      await api.join();
+      setJoined(true);
+      onToast('Joined. Tomorrow’s pattern will be in your feed.');
+    } catch (e) {
+      onToast(e instanceof ApiError ? e.message : "Couldn't join just now. Try again.");
+    } finally {
+      setJoining(false);
     }
   };
 
@@ -123,11 +140,58 @@ export function ResultCard({ result, cloth, pattern, justSolved, onBlanket, onTo
           {sharing === 'done' ? 'Shared' : sharing === 'busy' ? 'Sharing…' : 'Share my strip'}
         </button>
       </div>
-      <p className="result-foot">
-        {plural(result.daysWoven, 'strip')} woven
-        {result.streak > 1 ? ` · ${result.streak} days in a row` : ''}
-        {result.flair ? ` · new flair: ${result.flair}` : ''}. A new pattern arrives at midnight UTC.
-      </p>
+      <section className="week" aria-label="Your week at the loom">
+        <WeekRow week={result.week} today={result.day} />
+        <div className="week-text">
+          <p className="week-line">
+            {result.streak > 1 ? `${result.streak} days in a row` : plural(result.daysWoven, 'strip') + ' woven'}
+            {result.flair ? ` · new flair: ${result.flair}` : ''}
+          </p>
+          <p className="week-next">
+            Tomorrow: {result.tomorrowLabel} · <NextIn />
+          </p>
+        </div>
+        {!joined && (
+          <button type="button" className="link week-join" onClick={() => void join()} disabled={joining}>
+            {joining ? 'Joining…' : 'Get tomorrow’s pattern in your feed'}
+          </button>
+        )}
+      </section>
     </main>
   );
+}
+
+/** Seven pips, Monday to Sunday, climbing from Gentle to Master weave. */
+function WeekRow({ week, today }: { week: WeekDay[]; today: number }) {
+  return (
+    <ol className="week-row">
+      {week.map((w) => {
+        const state = w.woven ? 'woven' : w.day < today ? 'missed' : w.day === today ? 'today' : 'ahead';
+        const words = w.woven ? 'woven' : w.day < today ? 'not woven' : w.day === today ? 'today' : 'to come';
+        return (
+          <li
+            key={w.day}
+            className={`week-pip ${state} lvl-${w.level} ${w.day === today ? 'is-today' : ''}`}
+            aria-label={`${formatDay(w.day)}, ${LEVEL_LABEL[w.level]}: ${words}`}
+            title={`${formatDay(w.day)} · ${LEVEL_LABEL[w.level]}`}
+          >
+            <span aria-hidden="true">{formatDay(w.day).slice(0, 1)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** "opens in 7 h 12 m": a soft countdown to midnight UTC, updated each minute. */
+function NextIn() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const mins = Math.max(1, Math.ceil(msUntilNextDay(now) / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return <span>opens in {h > 0 ? `${h} h ${m} m` : `${m} m`}</span>;
 }

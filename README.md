@@ -32,8 +32,8 @@ More detail, including how to test cold start, is in **[JUDGES.md](JUDGES.md)**.
 
 | | |
 |---|---|
-| Reddit features | Custom posts (inline), scheduler (daily post + monthly reveal), Redis, comments (as the user, with an app fallback), snoovatars, user flair, mod menu actions, install trigger |
-| Tests | 216 Vitest tests (weave maths, solver, hints, motif validation, server verification, idempotent submit, band order, components + axe) and 14 Playwright browser tests (full loop, onboarding, hints, keyboard play, no page scroll at 360×640, axe with colour contrast) |
+| Reddit features | Custom posts (inline), scheduler (daily post + monthly reveal), Redis, comments (as the user, with an app fallback), snoovatars, user flair, mod menu actions, install trigger, subreddit join ("Get tomorrow's pattern in your feed") |
+| Tests | 229 Vitest tests (weave maths, solver, hints, motif validation, server verification, idempotent submit, band order, components + axe) and 14 Playwright browser tests (full loop, onboarding, hints, keyboard play, no page scroll at 360×640, axe with colour contrast) |
 | Content | 35 hand-checked motifs, each with exactly one answer (checked by a solver in CI) |
 
 ---

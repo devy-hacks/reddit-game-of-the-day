@@ -7,6 +7,8 @@ import {
   levelForDay,
   monthKey,
   motifForDay,
+  msUntilNextDay,
+  weekOf,
 } from './calendar';
 import { checkMotif, checkMotifs } from './motif-check';
 import { parseMotif } from './motif-schema';
@@ -72,6 +74,23 @@ describe('calendar', () => {
     expect(currentStreak([1, 3], 3)).toBe(1);
     expect(currentStreak([1, 2], 5)).toBe(0);
     expect(currentStreak([], 1)).toBe(0);
+  });
+
+  it('week runs Monday to Sunday along the difficulty ramp', () => {
+    // Loom #8 is Tue 8 Dec 2026; its week starts Mon 7 Dec (Loom #7).
+    const week = weekOf(8, [6, 7, 8]);
+    expect(week.map((w) => w.day)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(week.map((w) => w.level)).toEqual(['easy', 'easy', 'medium', 'medium', 'hard', 'master', 'master']);
+    expect(week.map((w) => w.woven)).toEqual([true, true, false, false, false, false, false]);
+  });
+
+  it('first week is short: nothing before Loom #1', () => {
+    expect(weekOf(3, []).map((w) => w.day)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('counts down to the next midnight UTC', () => {
+    expect(msUntilNextDay(Date.UTC(2026, 11, 8, 0, 0))).toBe(86_400_000);
+    expect(msUntilNextDay(Date.UTC(2026, 11, 8, 23, 0))).toBe(3_600_000);
   });
 });
 
